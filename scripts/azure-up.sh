@@ -1,0 +1,192 @@
+#!/usr/bin/env bash
+# Despliega (o actualiza) el sistema completo en Azure. Idempotente: córrelo las veces que quieras.
+#
+#   scripts/azure-up.sh          # pide confirmación antes del despliegue final
+#   scripts/azure-up.sh --yes    # sin preguntas (CI)
+#
+# Variables opcionales:
+#   IMAGE_TAG=<tag>               etiqueta de las imágenes (default: SHA corto de git; si hay cambios
+#                                 sin commit o no hay git, se agrega/usa fecha-hora UTC)
+#   BUILD_MODE=auto|acr|docker    auto (default): `az acr build` en la nube y, si la suscripción no
+#                                 permite ACR Tasks, Docker local. docker: siempre Docker local.
+#   FORCE_BUILD=1                 reconstruye aunque la imagen con esa etiqueta ya exista en ACR
+#   AZ_SUBSCRIPTION=<id|nombre>   suscripción a usar (default: la activa en az)
+#   TF_BACKEND_CONFIG=<archivo>   estado remoto de Terraform (docs/DESPLIEGUE.md §8)
+set -euo pipefail
+# shellcheck source=scripts/azure-common.sh
+source "$(dirname "$0")/azure-common.sh"
+
+AUTO_APPROVE=0
+for arg in "$@"; do
+  case "$arg" in
+    -y|--yes) AUTO_APPROVE=1 ;;
+    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    *) die "Opción desconocida: $arg (usa --help)" ;;
+  esac
+done
+BUILD_MODE="${BUILD_MODE:-auto}"
+case "$BUILD_MODE" in auto|acr|docker) ;; *) die "BUILD_MODE debe ser auto, acr o docker" ;; esac
+mkdir -p "$LOG_DIR"
+
+# ------------------------------------------------------------------------------------------------
+paso "1/6 Herramientas y sesión de Azure"
+require_tools
+az_login_check
+if [ "$BUILD_MODE" = docker ]; then
+  docker info >/dev/null 2>&1 || die "BUILD_MODE=docker pero Docker no está disponible"
+fi
+
+paso "2/6 Resource providers de la suscripción"
+register_providers
+
+paso "3/6 terraform init"
+tf_init
+
+if [ -n "${IMAGE_TAG:-}" ]; then
+  TAG="$IMAGE_TAG"
+elif git -C "$ROOT" rev-parse --short HEAD >/dev/null 2>&1; then
+  TAG="$(git -C "$ROOT" rev-parse --short=8 HEAD)"
+  # Solo cuentan los cambios que afectan a las imágenes.
+  if [ -n "$(git -C "$ROOT" status --porcelain -- services common gateway frontend docker .dockerignore 2>/dev/null)" ]; then
+    TAG="$TAG-dirty-$(date -u +%Y%m%d%H%M%S)"
+  fi
+else
+  TAG="$(date -u +%Y%m%d%H%M%S)"
+fi
+[[ "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]] || die "Etiqueta de imagen inválida: $TAG"
+info "Etiqueta de imágenes: $TAG"
+
+# ------------------------------------------------------------------------------------------------
+paso "4/6 Infraestructura base: grupo de recursos, ACR, identidad, Key Vault y permisos"
+# Se crea primero para (a) tener dónde subir las imágenes y (b) que los permisos RBAC alcancen a
+# propagarse (1–2 min) mientras se construyen las imágenes.
+tf apply -input=false -auto-approve -compact-warnings -var "image_tag=$TAG" \
+  -target=azurerm_resource_group.this \
+  -target=azurerm_container_registry.this \
+  -target=azurerm_role_assignment.apps_acr_pull \
+  -target=azurerm_role_assignment.apps_kv_secrets_user \
+  -target=azurerm_role_assignment.kv_secret_officers \
+  || die "Falló la fase base. Revisa el mensaje de Terraform (región/política: docs/DESPLIEGUE.md §7)."
+
+ACR="$(tf_output acr_name || tf_state_attr azurerm_container_registry.this name)"
+RG="$(tf_output resource_group_name || tf_state_attr azurerm_resource_group.this name)"
+if [ -z "$ACR" ] || [ -z "$RG" ]; then
+  die "No se pudo leer el nombre del ACR / grupo de recursos del estado de Terraform"
+fi
+LOGIN_SERVER="$(azq acr show -n "$ACR" --query loginServer -o tsv)"
+ok "ACR $ACR ($LOGIN_SERVER) en $RG"
+
+# ------------------------------------------------------------------------------------------------
+paso "5/6 Imágenes en ACR (modo: $BUILD_MODE)"
+
+DOCKER_LOGGED=0
+docker_login() {
+  [ "$DOCKER_LOGGED" = 1 ] && return 0
+  az acr login --name "$ACR" >/dev/null || die "az acr login falló"
+  DOCKER_LOGGED=1
+}
+
+image_exists() { az acr repository show --name "$ACR" --image "$1" >/dev/null 2>&1; }
+
+build_image() {  # build_image <repositorio> <Dockerfile relativo a la raíz> [build args...]
+  local repo="$1" dockerfile="$2"; shift 2
+  local log="$LOG_DIR/build-$repo.log"
+  if [ "${FORCE_BUILD:-0}" != 1 ] && image_exists "$repo:$TAG"; then
+    ok "$repo:$TAG ya existe (se omite)"
+    return 0
+  fi
+  if [ "$BUILD_MODE" != docker ]; then
+    info "az acr build $repo:$TAG … (1–4 min; log: ${log#"$ROOT"/})"
+    if az acr build --registry "$ACR" --file "$dockerfile" "$@" \
+         --image "$repo:$TAG" --image "$repo:latest" "$ROOT" >"$log" 2>&1; then
+      ok "$repo:$TAG"
+      return 0
+    fi
+    if [ "$BUILD_MODE" = auto ] && grep -q "TasksOperationsNotAllowed" "$log"; then
+      warn "Esta suscripción no permite ACR Tasks (común en Azure for Students)."
+      docker info >/dev/null 2>&1 || die "Sin ACR Tasks y sin Docker local. Opciones: instala Docker o usa el workflow de GitHub Actions (docs/DESPLIEGUE.md §8)."
+      warn "Continúo con Docker local (BUILD_MODE=docker)."
+      BUILD_MODE=docker
+    else
+      tail -n 30 "$log" >&2
+      die "Falló az acr build de $repo (log completo: $log)"
+    fi
+  fi
+  docker_login
+  info "docker build $repo:$TAG … (log: ${log#"$ROOT"/})"
+  docker build --platform linux/amd64 -f "$ROOT/$dockerfile" "$@" \
+    -t "$LOGIN_SERVER/$repo:$TAG" -t "$LOGIN_SERVER/$repo:latest" "$ROOT" >"$log" 2>&1 \
+    || { tail -n 30 "$log" >&2; die "Falló docker build de $repo"; }
+  docker push -q "$LOGIN_SERVER/$repo:$TAG" >>"$log" 2>&1 || die "Falló docker push de $repo"
+  docker push -q "$LOGIN_SERVER/$repo:latest" >>"$log" 2>&1 || true
+  ok "$repo:$TAG"
+}
+
+# Redis (sidecar de catalog): se importa a ACR para no depender de Docker Hub en cada arranque.
+if image_exists "redis:7-alpine"; then
+  ok "redis:7-alpine ya está en ACR"
+else
+  info "Importando redis:7-alpine a ACR…"
+  if ! az acr import --name "$ACR" --source docker.io/library/redis:7-alpine --image redis:7-alpine >"$LOG_DIR/import-redis.log" 2>&1; then
+    if docker info >/dev/null 2>&1; then
+      warn "az acr import falló (¿límite de Docker Hub?); uso Docker local"
+      docker_login
+      docker pull --platform linux/amd64 redis:7-alpine >/dev/null
+      docker tag redis:7-alpine "$LOGIN_SERVER/redis:7-alpine"
+      docker push -q "$LOGIN_SERVER/redis:7-alpine" >/dev/null
+    else
+      tail -n 20 "$LOG_DIR/import-redis.log" >&2
+      die "No se pudo importar redis:7-alpine (reintenta en unos minutos)"
+    fi
+  fi
+  ok "redis:7-alpine"
+fi
+
+for svc in "${SERVICES[@]}"; do
+  [ -d "$ROOT/services/$svc" ] || die "No existe services/$svc"
+  build_image "boletos-$svc" docker/service.Dockerfile --build-arg "SVC=$svc"
+done
+build_image boletos-gateway gateway/Dockerfile
+
+# ------------------------------------------------------------------------------------------------
+paso "6/6 Despliegue completo: PostgreSQL, secretos en Key Vault y Container Apps"
+info "La primera vez tarda ~10–15 min (PostgreSQL Flexible Server es lo más lento)."
+# Sin --yes, Terraform muestra el plan y pide "yes" (por eso aquí no va -input=false).
+APPLY_ARGS=(-compact-warnings -var "image_tag=$TAG")
+if [ "$AUTO_APPROVE" = 1 ]; then APPLY_ARGS+=(-input=false -auto-approve); fi
+tf apply "${APPLY_ARGS[@]}" || die "terraform apply no se completó (cancelado o con error). Si fue un 403 de Key Vault recién creado, espera 2 min y vuelve a correr este script (docs/DESPLIEGUE.md §7)."
+
+URL="$(tf_output gateway_url)"
+KV="$(tf_output key_vault_name)"
+ADMIN_EMAIL="$(tf_output admin_email)"
+STAFF_EMAIL="$(tf_output staff_email)"
+APP_IDENTITY="${RG#rg-}-identity"   # rg-<prefix> → <prefix>-identity (ver infra/terraform/locals.tf)
+
+if command -v curl >/dev/null 2>&1; then
+  info "Esperando a que el gateway responda…"
+  for _ in $(seq 1 30); do
+    curl -fsS --max-time 5 "$URL/healthz" >/dev/null 2>&1 && break
+    sleep 5
+  done
+  if curl -fsS --max-time 5 "$URL/healthz" >/dev/null 2>&1; then ok "Gateway arriba"; else warn "El gateway aún no responde; puede tardar un par de minutos más."; fi
+  if curl -fsS --max-time 10 "$URL/.well-known/jwks.json" >/dev/null 2>&1; then
+    ok "M1 (identity) responde a través del gateway"
+  else
+    warn "M1 aún no responde. Revisa: az containerapp logs show -g $RG -n $APP_IDENTITY --follow"
+  fi
+fi
+
+cat <<EOF
+
+${C_OK}Listo.${C_0}
+  URL pública:      $URL
+  Grupo de recursos: $RG    ACR: $ACR    Key Vault: $KV    Imágenes: $TAG
+
+  Credenciales demo (generadas al azar, guardadas en Key Vault):
+    admin: $ADMIN_EMAIL   contraseña → terraform -chdir=infra/terraform output -raw admin_password
+    staff: $STAFF_EMAIL   contraseña → terraform -chdir=infra/terraform output -raw staff_password
+    o bien: az keyvault secret show --vault-name $KV --name admin-password --query value -o tsv
+
+  Logs de un servicio:  az containerapp logs show -g $RG -n $APP_IDENTITY --follow
+  Quitar todo (y dejar de pagar):  scripts/azure-down.sh
+EOF

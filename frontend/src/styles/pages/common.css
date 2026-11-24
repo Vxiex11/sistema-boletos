@@ -1,0 +1,154 @@
+.page-title {
+  font-size: clamp(2rem, 4.4vw, 3.1rem);
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+
+.section-title {
+  font-size: clamp(1.25rem, 2.2vw, 1.6rem);
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 18px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-decoration: none;
+}
+
+.back-link svg {
+  width: 16px;
+  height: 16px;
+}
+
+.back-link:hover {
+  color: var(--text);
+}
+
+.icon-btn--sm {
+  width: 28px;
+  height: 28px;
+}
+
+.icon-btn--sm svg {
+  width: 14px;
+  height: 14px;
+}
+
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.spinner--xs {
+  width: 12px;
+  height: 12px;
+  border-width: 2px;
+}
+
+.spinner--lg {
+  width: 44px;
+  height: 44px;
+  border-width: 3.5px;
+}
+
+.zone-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 8px;
+  vertical-align: 1px;
+}
+
+/* Hero compartido (cartelera, cómo funciona) */
+.hero {
+  display: grid;
+  gap: 18px;
+  padding: clamp(8px, 3vw, 32px) 0 clamp(36px, 6vw, 64px);
+  max-width: 920px;
+}
+
+.hero__title {
+  font-size: clamp(2.5rem, 6.4vw, 5.25rem);
+  line-height: 0.98;
+  letter-spacing: -0.038em;
+  word-spacing: 0.04em;
+  font-weight: 760;
+  font-stretch: 94%;
+}
+
+.hero__lead {
+  font-size: clamp(1.02rem, 1.6vw, 1.2rem);
+  color: var(--muted);
+  max-width: 58ch;
+}
+
+/* ---------- Acceso ---------- */
+
+.auth-page {
+  display: grid;
+  grid-template-columns: minmax(0, 460px) minmax(0, 380px);
+  justify-content: center;
+  align-items: start;
+  gap: clamp(24px, 5vw, 64px);
+}
+
+.auth-card {
+  display: grid;
+  gap: 24px;
+  padding: clamp(22px, 4vw, 36px);
+  border-radius: var(--r-xl);
+}
+
+.auth-switch {
+  text-align: center;
+  font-size: 0.92rem;
+}
+
+.auth-aside {
+  display: grid;
+  gap: 18px;
+  padding-top: 12px;
+}
+
+.auth-aside__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 18px;
+}
+
+.auth-aside__list li {
+  display: grid;
+  gap: 4px;
+  padding-left: 18px;
+  border-left: 2px solid var(--border);
+}
+
+.auth-aside__list li:first-child {
+  border-left-color: var(--lime);
+}
+
+.auth-aside__list strong {
+  font-size: 0.98rem;
+}
+
+.auth-aside__list span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 860px) {
+  .auth-page {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: calc(520px + 2 * var(--gutter));
+  }
+  .auth-aside {
+    padding-top: 0;
+  }
+}

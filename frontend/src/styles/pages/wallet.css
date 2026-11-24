@@ -1,0 +1,451 @@
+.wallet-sync {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.74rem;
+}
+
+.wallet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.wticket {
+  --notch: 16px;
+  position: relative;
+  display: grid;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  text-decoration: none;
+  color: inherit;
+  overflow: hidden;
+  transition: border-color 0.2s, transform 0.25s var(--ease);
+}
+
+.wticket::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--lime);
+}
+
+.wticket:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-2px);
+}
+
+.wticket--dim::before {
+  background: var(--amber);
+}
+
+.wticket--dim .wticket__main {
+  opacity: 0.72;
+}
+
+.wticket__main {
+  display: grid;
+  gap: 18px;
+  padding: 20px 20px 18px 24px;
+}
+
+.wticket__date {
+  font-size: 0.72rem;
+  color: var(--lime);
+  text-transform: capitalize;
+}
+
+.wticket__name {
+  font-size: 1.3rem;
+  letter-spacing: -0.02em;
+}
+
+.seat-facts {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 8px;
+}
+
+.seat-facts div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.seat-facts span {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.seat-facts strong {
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wticket__foot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 20px 14px 24px;
+  border-top: 2px dashed var(--border);
+}
+
+.wticket__foot::before,
+.wticket__foot::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--notch) / -2 - 1px);
+  width: var(--notch);
+  height: var(--notch);
+  border-radius: 50%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.wticket__foot::before {
+  left: calc(var(--notch) / -2 - 1px);
+}
+
+.wticket__foot::after {
+  right: calc(var(--notch) / -2 - 1px);
+}
+
+.wticket__open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.wticket__open svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.2s var(--ease);
+}
+
+.wticket:hover .wticket__open svg {
+  transform: translateX(3px);
+}
+
+/* ---------- Pase con QR dinámico ---------- */
+
+.ticket-page {
+  max-width: calc(440px + 2 * var(--gutter));
+}
+
+.pass {
+  --notch: 22px;
+  position: relative;
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.pass__head {
+  display: grid;
+  gap: 8px;
+  padding: 22px 24px 18px;
+  background: var(--surface-2);
+}
+
+.pass__brand {
+  font-size: 0.68rem;
+  letter-spacing: 0.18em;
+  color: var(--lime);
+}
+
+.pass__event {
+  font-size: clamp(1.6rem, 6vw, 2.1rem);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  margin-top: 4px;
+}
+
+.pass__when {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.pass__when::first-letter {
+  text-transform: uppercase;
+}
+
+.pass__seat {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  gap: 8px;
+  padding: 18px 24px 20px;
+  background: var(--surface-2);
+}
+
+.pass__seat div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pass__seat span {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.pass__seat strong {
+  font-size: clamp(1.6rem, 7vw, 2.2rem);
+  font-weight: 760;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pass__perf {
+  position: relative;
+  height: 0;
+  border-top: 2px dashed var(--border-strong);
+}
+
+.pass__perf::before,
+.pass__perf::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--notch) / -2 - 1px);
+  width: var(--notch);
+  height: var(--notch);
+  border-radius: 50%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.pass__perf::before {
+  left: calc(var(--notch) / -2 - 1px);
+}
+
+.pass__perf::after {
+  right: calc(var(--notch) / -2 - 1px);
+}
+
+.pass__qr-zone {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding: 26px 24px 20px;
+}
+
+.qr-shield {
+  position: relative;
+  width: min(100%, 320px);
+  aspect-ratio: 1;
+  padding: 10px;
+  border-radius: 20px;
+  background: #fff;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 20px 50px -20px rgba(198, 241, 53, 0.35);
+  transition: transform 0.35s var(--ease-out);
+}
+
+.qr-shield canvas {
+  border-radius: 8px;
+}
+
+.qr-shield.is-flipping {
+  animation: qr-flip 0.38s var(--ease-out);
+}
+
+@keyframes qr-flip {
+  0% {
+    transform: scale(0.97);
+    filter: brightness(1.25);
+  }
+}
+
+/* RF-25: barrido lima continuo. Con `multiply` los módulos negros siguen negros y el fondo blanco
+   se tiñe, así el QR se sigue leyendo pero una captura queda visiblemente "congelada". */
+.qr-sweep {
+  position: absolute;
+  inset: -20%;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 38%, rgba(198, 241, 53, 0.75) 47%, rgba(198, 241, 53, 0.95) 50%, rgba(198, 241, 53, 0.75) 53%, transparent 62%);
+  background-size: 260% 100%;
+  mix-blend-mode: multiply;
+  animation: sweep 2.8s linear infinite;
+}
+
+@keyframes sweep {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -130% 0;
+  }
+}
+
+.qr-watermark {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.qr-watermark span {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: rgba(10, 14, 20, 0.07);
+  white-space: nowrap;
+  transform: rotate(-30deg);
+  animation: drift 9s ease-in-out infinite alternate;
+}
+
+@keyframes drift {
+  from {
+    transform: rotate(-30deg) translateX(-30%);
+  }
+  to {
+    transform: rotate(-30deg) translateX(30%);
+  }
+}
+
+.qr-placeholder {
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  background: repeating-conic-gradient(#e7ebef 0 25%, #fff 0 50%) 0 0 / 22px 22px;
+}
+
+.qr-shield--void .qr-placeholder {
+  filter: blur(2px);
+  opacity: 0.5;
+}
+
+.void-stamp {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--amber);
+  text-shadow: 0 2px 0 #fff;
+  transform: rotate(-12deg);
+}
+
+.void-stamp::before {
+  content: '';
+  position: absolute;
+  width: 78%;
+  height: 34%;
+  border: 4px solid var(--amber);
+  border-radius: 14px;
+  top: 33%;
+  left: 11%;
+}
+
+.qr-timer {
+  width: min(100%, 320px);
+  display: grid;
+  gap: 10px;
+}
+
+.qr-timer__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.qr-timer__num {
+  min-width: 2.4ch;
+  font-size: 2.6rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--lime);
+  font-variant-numeric: tabular-nums;
+  transition: color 0.2s;
+}
+
+.qr-timer__num small {
+  font-size: 0.9rem;
+  margin-left: 2px;
+  color: var(--muted);
+}
+
+.qr-timer__num.is-low {
+  color: var(--amber);
+}
+
+.qr-timer__meta {
+  display: grid;
+  gap: 2px;
+  font-size: 0.86rem;
+}
+
+.qr-timer__meta .mono {
+  font-size: 0.7rem;
+}
+
+.qr-timer__bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.qr-timer__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--lime);
+  transform-origin: left center;
+  will-change: transform;
+}
+
+.pass__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 24px 22px;
+}
+
+.pass--inactive .pass__head,
+.pass--inactive .pass__seat {
+  opacity: 0.7;
+}
+
+.ticket-hint {
+  margin: 18px 4px;
+  font-size: 0.86rem;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* El barrido anticaptura es funcional (RF-25): se conserva, más lento. */
+  .qr-sweep {
+    animation-duration: 6s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
