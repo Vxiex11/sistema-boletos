@@ -47,6 +47,13 @@ resource "random_password" "internal_api_key" {
   special = false
 }
 
+# Llave que el gateway manda en X-Gateway-Key (boletos_common.app.GatewayGuard). Solo letras y
+# dígitos: va literal dentro de la configuración de nginx.
+resource "random_password" "gateway_key" {
+  length  = 48
+  special = false
+}
+
 resource "random_password" "postgres" {
   length      = 32
   special     = false # va dentro de DATABASE_URL: solo caracteres seguros en URL
@@ -82,7 +89,7 @@ locals {
   kv_secret_names = toset(concat(
     [for e in local.random_key_envs : lower(replace(e, "_", "-"))],
     [for s in local.service_names : "database-url-${s}"],
-    ["internal-api-key", "admin-email", "admin-password", "staff-email", "staff-password"],
+    ["internal-api-key", "gateway-shared-key", "admin-email", "admin-password", "staff-email", "staff-password"],
     ["redis-password", "redis-url", "stripe-webhook-secret"],
     local.stripe_enabled ? ["stripe-secret-key", "stripe-publishable-key"] : [],
   ))
@@ -92,6 +99,7 @@ locals {
     { for s in local.service_names : "database-url-${s}" => local.database_urls[s] },
     {
       "internal-api-key"       = random_password.internal_api_key.result
+      "gateway-shared-key"     = random_password.gateway_key.result
       "admin-email"            = var.admin_email
       "admin-password"         = random_password.demo["admin"].result
       "staff-email"            = var.staff_email

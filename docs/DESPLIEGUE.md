@@ -30,18 +30,17 @@ flowchart LR
 
     subgraph rg["Grupo de recursos rg-boletos"]
         subgraph cae["Container Apps Environment · cae-boletos"]
-            gw["gateway<br/>nginx + SPA :8080<br/>ingress EXTERNO (HTTPS)"]
-            m1["identity · M1<br/>:8000 interno"]
-            m2["catalog · M2<br/>:8000 interno<br/>+ sidecar Redis 127.0.0.1"]
-            m3["payments · M3<br/>:8000 interno"]
-            m4["issuance · M4<br/>:8000 interno"]
-            m5["wallet · M5<br/>:8000 interno"]
-            m6["access · M6<br/>:8000 interno"]
+            gw["gateway<br/>nginx + SPA :8080<br/>HTTPS · pone X-Gateway-Key"]
+            m1["identity · M1<br/>:8000 · exige llave"]
+            m2["catalog · M2<br/>:8000 · exige llave<br/>+ Redis embebido 127.0.0.1"]
+            m3["payments · M3<br/>:8000 · exige llave"]
+            m4["issuance · M4<br/>:8000 · exige llave"]
+            m5["wallet · M5<br/>:8000 · exige llave"]
+            m6["access · M6<br/>:8000 · exige llave"]
         end
         pg[("PostgreSQL Flexible 16<br/>6 bases · TLS obligatorio")]
         kv[("Key Vault (RBAC)<br/>secretos CONTRATOS §2")]
         acr[("Container Registry<br/>imágenes boletos-*")]
-        mi["Identidad administrada<br/>id-boletos-apps"]
         log["Log Analytics"]
     end
 
@@ -58,21 +57,37 @@ flowchart LR
     m6 -.-> m4
     m1 & m2 & m3 & m4 & m5 & m6 -->|"sslmode=require"| pg
     m3 -->|"si hay llave"| stripe
-    mi -->|"AcrPull"| acr
-    mi -->|"Key Vault Secrets User"| kv
+    tf["Terraform"] -->|"crea secretos"| kv
+    tf -->|"copia el valor a cada app"| cae
+    cae -->|"usuario/contraseña de ACR"| acr
     cae --> log
 ```
+
+**Entornos express.** Azure for Students crea el entorno de Container Apps en modo
+[*express*](https://aka.ms/aca/express) aunque se pida un perfil `Consumption`. Express no admite referencias a Key
+Vault, sidecars, ingress interno con descubrimiento de servicios ni HTTP sin TLS, así que el despliegue está hecho
+para eso:
+
+- **Secretos**: Terraform los crea en Key Vault (fuente única) y copia el valor a cada app como secreto de Container
+  Apps (cifrado en reposo); la app no guarda nada en su imagen ni en variables en claro.
+- **Imágenes**: se descargan de ACR con usuario y contraseña (secreto de la app), no con identidad administrada.
+- **Redis**: embebido en el contenedor de catalog, solo en `127.0.0.1` y con contraseña (antes era sidecar).
+- **Servicio a servicio**: cada servicio tiene URL HTTPS propia, pero **solo atiende a quien trae una llave**:
+  `X-Gateway-Key` (la pone nginx y reemplaza cualquiera que mande el cliente) o `X-Internal-Key` (otro servicio).
+  Sin llave → 403, también para el WebSocket. Exentos `/health` (sondas) y `/.well-known/` (JWKS, público).
+  Ambas se comparan en tiempo constante (`boletos_common.app.GatewayGuard`). `azure-up.sh` comprueba al final que
+  el acceso directo a catalog da 403.
 
 | Recurso | Nombre (prefix = `boletos`) | Notas |
 |---|---|---|
 | Grupo de recursos | `rg-boletos` | Todo vive aquí; destruirlo lo borra todo |
 | Log Analytics | `log-boletos-<sufijo>` | 30 días, tope de 1 GB/día |
 | Container Apps Environment | `cae-boletos` | Consumo, sin VNet propia |
-| Container Registry | `acrboletos<sufijo>` | Basic, sin usuario admin; imágenes construidas con `az acr build` |
-| Identidad administrada | `id-boletos-apps` | AcrPull + Key Vault Secrets User |
+| Container Registry | `acrboletos<sufijo>` | Basic, usuario admin (express no descarga con identidad); imágenes con `az acr build` |
+| Identidad administrada | `id-boletos-apps` | Se crea con sus roles, pero las apps ya no la usan (express) |
 | Key Vault | `kv-boletos-<sufijo>` | Modo RBAC, sin purge protection, soft-delete de 7 días |
 | PostgreSQL Flexible Server | `psql-boletos-<sufijo>` | `B_Standard_B1ms`, v16, 32 GB, solo servicios de Azure, TLS obligatorio |
-| Container Apps | `boletos-identity` … `boletos-access`, `boletos-gateway` | 0.25 vCPU / 0.5 GiB c/u |
+| Container Apps | `boletos-identity` … `boletos-access`, `boletos-gateway` | 0.25 vCPU / 0.5 GiB c/u (catalog 0.5 / 1 GiB por Redis) |
 
 `<sufijo>` es aleatorio (6 caracteres), por eso los nombres globalmente únicos no chocan y cada
 redespliegue tras un `down` crea una bóveda nueva.
@@ -114,12 +129,13 @@ Lo que hace `azure-up.sh` (puedes correrlo de nuevo cuantas veces quieras):
 3. `terraform init` (estado local en `infra/terraform/terraform.tfstate`).
 4. **Fase base** con `-target`: grupo de recursos, ACR, identidad, Key Vault y asignaciones de roles. Se hace antes
    para tener dónde subir las imágenes y para que RBAC alcance a propagarse mientras se construyen.
-5. **Imágenes**: importa `redis:7-alpine` a ACR y construye `boletos-<servicio>` (×6) y `boletos-gateway` con
+5. **Imágenes**: construye `boletos-<servicio>` (×6, catalog incluye `redis-server`) y `boletos-gateway` con
    `az acr build`, etiqueta = SHA corto de git (más fecha-hora si hay cambios sin commit en código) o fecha-hora si
    no hay git; también `:latest`. Si la etiqueta ya existe en ACR, no reconstruye (`FORCE_BUILD=1` para forzar).
 6. **Apply completo**: PostgreSQL + 6 bases, secretos en Key Vault, las 7 Container Apps. Muestra el plan y pide
    `yes` (usa `--yes` para no preguntar).
-7. Espera a que el gateway responda e imprime la URL y dónde están las credenciales.
+7. Espera a que el gateway responda, prueba M1 y M2 a través de él, comprueba que entrar directo a un servicio da
+   403 e imprime la URL y dónde están las credenciales.
 
 Al final verás algo como:
 
@@ -191,28 +207,31 @@ en `mexicocentral` pueden ser algo mayores):
 ```mermaid
 flowchart LR
     tf["Terraform<br/>random_bytes(32) · random_password"] -->|"escribe (rol Key Vault Secrets Officer<br/>de quien ejecuta)"| kv[("Key Vault<br/>modo RBAC")]
-    kv -->|"referencia versionless<br/>+ identidad administrada<br/>(Key Vault Secrets User)"| ca["Container App<br/>secret { key_vault_secret_id, identity }"]
+    kv -->|"Terraform lee el valor<br/>(express no admite referencias)"| ca["Container App<br/>secret { name, value }"]
     ca -->|"variable de entorno<br/>(secret_name)"| app["servicio<br/>env_secret('PKI_KEK')"]
 ```
 
 - Terraform genera cada secreto de CONTRATOS §2: llaves de 32 bytes en base64 estándar (`PKI_KEK`, `PEPPER`,
   `LOCK_HMAC_KEY`, `MAP_HMAC_KEY`, `PAYMENTS_KEK`, `ISSUANCE_KEK`, `QR_MASTER_KEY`, `LEDGER_KEY`), `INTERNAL_API_KEY`,
-  contraseñas demo, `STRIPE_WEBHOOK_SECRET` (o el tuyo), y las variables opcionales de Stripe si las defines. También
-  guarda en Key Vault `DATABASE_URL` de cada servicio (lleva la contraseña de PostgreSQL) y `REDIS_URL`.
-- Las Container Apps **no contienen valores**: declaran una referencia al secreto de Key Vault que Azure resuelve con
-  la identidad administrada al crear cada revisión, y lo inyecta como variable de entorno.
-- **Mínimo privilegio**: cada app solo referencia los secretos de los que es dueña según CONTRATOS §2:
+  `GATEWAY_SHARED_KEY`, contraseñas demo, `STRIPE_WEBHOOK_SECRET` (o el tuyo), y las variables opcionales de Stripe
+  si las defines. También guarda en Key Vault `DATABASE_URL` de cada servicio (lleva la contraseña de PostgreSQL) y
+  `REDIS_URL`.
+- Cada Container App recibe el valor como **secreto de Container Apps** (cifrado en reposo, no visible en la
+  definición de la revisión) y lo expone como variable de entorno con `secret_name`. En un entorno estándar se
+  podría usar la referencia directa a Key Vault con identidad administrada; express no la admite.
+- **Mínimo privilegio**: cada app solo recibe los secretos de los que es dueña según CONTRATOS §2 (además,
+  todas reciben `GATEWAY_SHARED_KEY`):
 
   | App | Secretos |
   |---|---|
   | identity | `DATABASE_URL`, `INTERNAL_API_KEY`, `PKI_KEK`, `PEPPER`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `STAFF_EMAIL`, `STAFF_PASSWORD` |
-  | catalog | `DATABASE_URL`, `INTERNAL_API_KEY`, `LOCK_HMAC_KEY`, `MAP_HMAC_KEY`, `REDIS_URL` (+ `REDIS_PASSWORD` del sidecar) |
+  | catalog | `DATABASE_URL`, `INTERNAL_API_KEY`, `LOCK_HMAC_KEY`, `MAP_HMAC_KEY`, `REDIS_URL` (+ `REDIS_PASSWORD` del Redis embebido) |
   | payments | `DATABASE_URL`, `INTERNAL_API_KEY`, `PAYMENTS_KEK`, `STRIPE_WEBHOOK_SECRET` (+ `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY` si hay) |
   | issuance | `DATABASE_URL`, `INTERNAL_API_KEY`, `ISSUANCE_KEK` |
   | wallet | `DATABASE_URL`, `INTERNAL_API_KEY`, `QR_MASTER_KEY` |
   | access | `DATABASE_URL`, `INTERNAL_API_KEY`, `QR_MASTER_KEY`, `LEDGER_KEY` |
 
-  Variables no secretas de todos: `IDENTITY_URL` … `ACCESS_URL` (`http://boletos-<svc>.internal.<dominio>`),
+  Variables no secretas de todos: `IDENTITY_URL` … `ACCESS_URL` (`https://boletos-<svc>.<dominio>`),
   `DEMO_SEED`, `PUBLIC_BASE_URL` (+ `LOCK_TTL_SECONDS` en catalog).
 - **El estado de Terraform contiene todos los secretos en claro** (`random_*`, contraseña de PostgreSQL, valores de
   Key Vault). Por eso el estado es local por defecto (`infra/terraform/terraform.tfstate`, ignorado por git): no lo
@@ -227,7 +246,9 @@ flowchart LR
 | `RequestDisallowedByPolicy`, "*…not allowed by policy… Allowed locations*" | Azure for Students restringe regiones. Cambia `location = "southcentralus"` (o `"eastus"`) en `terraform.tfvars`. Para ver las permitidas: `az policy assignment list --query "[].{n:displayName,p:parameters}" -o json`. Si ya había recursos en otra región: `scripts/azure-down.sh` primero. |
 | `LocationIsOfferRestricted` / "*subscription is restricted from provisioning in location*" al crear PostgreSQL | Flexible Server no disponible para tu oferta en esa región: `postgres_location = "southcentralus"` (solo la base en otra región) o cambia `location` completa. |
 | `MissingSubscriptionRegistration` / "*not registered to use namespace 'Microsoft.App'*" | El script los registra, pero puedes hacerlo a mano: `az provider register -n Microsoft.App --wait` (y `Microsoft.OperationalInsights`, `Microsoft.ContainerRegistry`, `Microsoft.KeyVault`, `Microsoft.DBforPostgreSQL`, `Microsoft.ManagedIdentity`). |
-| `ExpressKeyVaultSecretsNotSupported` al crear las apps | El entorno de Container Apps quedó en modo *express* (no admite referencias a Key Vault ni sidecars). `main.tf` ya declara un perfil de carga `Consumption`, que fuerza un entorno estándar. Si el entorno se creó antes de ese cambio: `TF_REPLACE=azurerm_container_app_environment.this scripts/azure-up.sh`. |
+| `ExpressKeyVaultSecretsNotSupported` o `managed identity bootstrap failed` al crear las apps | Versión anterior del proyecto. El entorno queda en modo *express* aunque se pida perfil `Consumption`; la versión actual ya no usa referencias a Key Vault, identidad en las apps ni sidecars (§1). Actualiza el código y vuelve a correr `scripts/azure-up.sh`; no hace falta recrear el entorno. |
+| `403 Acceso directo no permitido` al abrir la URL de un servicio | Es lo esperado: los servicios solo atienden al gateway (`X-Gateway-Key`) y entre ellos (`X-Internal-Key`). Usa la URL del gateway. |
+| Aviso "*Las URLs calculadas de los servicios no coinciden*" | Las URLs se arman con el dominio del entorno; compáralas con `az containerapp show -g rg-boletos -n boletos-catalog --query properties.configuration.ingress.fqdn -o tsv`. |
 | `TasksOperationsNotAllowed` en `az acr build` | Algunas suscripciones gratuitas/de estudiante no permiten ACR Tasks. El script cambia solo a Docker local si está disponible (`BUILD_MODE=docker` para forzarlo; en Apple Silicon construye `linux/amd64`). Sin Docker: usa el workflow de GitHub (§8), cuyos runners sí tienen Docker. |
 | 403 `ForbiddenByRbac` al crear secretos de Key Vault | Los roles RBAC tardan 1–2 min en propagarse. Espera y vuelve a correr `scripts/azure-up.sh`. |
 | Revisión en "Activation failed" / la app no arranca | `az containerapp logs show -g rg-boletos -n boletos-<svc> --type system` (errores de imagen o de secretos) y `--type console` (logs de Python). `az containerapp revision list -g rg-boletos -n boletos-<svc> -o table`. Si el error es al leer un secreto de Key Vault recién creado, vuelve a correr el script en un par de minutos. |
@@ -355,20 +376,25 @@ docker compose down -v             # la borra
 
 ## 11. Decisiones de diseño (para defenderlas ante el jurado)
 
-- **Un solo punto de entrada público.** Los servicios tienen ingress interno; `/internal/` jamás se enruta. El gateway
+- **Un solo punto de entrada para el navegador.** En express cada servicio tiene URL propia, pero sin
+  `X-Gateway-Key` o `X-Internal-Key` válida responde 403, así que en la práctica solo el gateway llega a ellos (con
+  su CSP, su límite de peticiones en `/api/auth/` y sus filtros); `/internal/` jamás se enruta. El gateway
   rechaza (400) `.`, `/`, `\` o NUL codificados y segmentos `.`/`..` en la ruta, porque con `proxy_pass` a variable
-  nginx reenvía la URI original; además borra cualquier `X-Internal-Key` que mande un cliente.
+  nginx reenvía la URI original; además borra cualquier `X-Internal-Key` que mande un cliente y reemplaza su
+  `X-Gateway-Key`.
 - **CSP estricta**: solo `'self'` + Stripe.js (scripts y frames) y `api.stripe.com` (connect), `frame-ancestors 'none'`,
   `object-src 'none'`; `Permissions-Policy: camera=(self)` para el escáner; HSTS, `nosniff`, `Referrer-Policy`.
 - **Sin gzip en la API** (solo estáticos): las respuestas mezclan tokens con datos que el cliente controla (BREACH).
-- **HTTP entre servicios dentro del entorno**: el tráfico no sale de la red del entorno y cada llamada interna va
-  autenticada con `X-Internal-Key` (comparación en tiempo constante). Mejora posible: activar el cifrado
-  peer-to-peer del entorno de Container Apps.
-- **Redis como sidecar de catalog** (no Azure Cache for Redis): solo M2 lo usa, escucha en `127.0.0.1` del pod,
+- **HTTPS entre servicios**: el gateway y los servicios se llaman por las URLs HTTPS de Azure (certificado
+  administrado, `httpx` lo verifica); cada llamada interna va autenticada con `X-Internal-Key` (comparación en tiempo
+  constante). En local y en Docker es HTTP dentro de la red privada.
+- **Redis embebido en catalog** (no Azure Cache for Redis): solo M2 lo usa, escucha en `127.0.0.1` del contenedor,
   cuesta 0 y se crea/destruye en segundos. Obliga a catalog a 1 réplica (con 2 habría dos Redis y los locks
   `SET NX EX` dejarían de ser exclusivos). Si la réplica reinicia se pierden locks (TTL ≤ 10 min) y la tarea de
   expiración de M2 libera esos asientos.
-- **Identidad administrada** para ACR y Key Vault: no hay contraseñas de registro ni secretos en las definiciones.
+- **Key Vault como fuente de los secretos** y copia a cada app como secreto de Container Apps. Lo ideal sería la
+  referencia directa con identidad administrada (sin valores en la definición de la app), pero los entornos express
+  no la admiten; si se despliega en un entorno estándar, es el cambio a revertir.
 - **Limitación conocida**: los 6 servicios usan el mismo usuario administrador de PostgreSQL (cada uno en su base).
   Lo ideal sería un rol por servicio; Terraform/azurerm no crea roles dentro de PostgreSQL sin abrir la base a la
   máquina que ejecuta Terraform.

@@ -78,6 +78,10 @@ server {
 
     include snippets/security-headers.conf;
 
+    # Llave que prueba a cada servicio que la petición pasó por aquí (boletos_common.app.GatewayGuard).
+    # snippets/proxy-common.conf la pone en X-Gateway-Key y así reemplaza cualquiera que mande el cliente.
+    set $gateway_key "${GATEWAY_SHARED_KEY}";
+
     # Errores generados por nginx (servicio caído o aún sin resolver) → JSON en vez de HTML.
     error_page 502 503 504 = @servicio_no_disponible;
 

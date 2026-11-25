@@ -1,18 +1,27 @@
 # =================================================================================================
-# Container Apps: 6 microservicios con ingress INTERNO (puerto 8000) + gateway con ingress EXTERNO.
+# Container Apps: 6 microservicios + gateway (nginx + SPA), todos con ingress HTTPS.
 #
-# Secretos: cada app declara solo sus secretos como referencias a Key Vault (versionless, así una
-# rotación se toma en el siguiente reinicio) que se leen con la identidad administrada; el valor
-# nunca aparece en la definición de la app. Después se exponen como variables de entorno.
+# Pensado para los entornos "express" de Container Apps, que es lo que Azure for Students crea
+# aunque se pida un perfil Consumption (https://aka.ms/aca/express). Lo que express no admite y cómo
+# se resolvió aquí:
+#   - Referencias a Key Vault en secretos → Key Vault sigue siendo la fuente (Terraform crea ahí cada
+#     secreto), pero la app recibe el valor como secreto de Container Apps (cifrado en reposo).
+#   - Identidad administrada al descargar imágenes ("managed identity bootstrap failed") → usuario y
+#     contraseña de ACR como secreto de la app.
+#   - Sidecars → Redis va embebido en el contenedor de catalog (ver abajo).
+#   - Ingress interno con descubrimiento de servicios y HTTP sin TLS → cada servicio tiene ingress
+#     HTTPS y los demás lo llaman por su URL pública. Para que eso no sea un atajo que se salte el
+#     gateway, cada servicio exige X-Gateway-Key (la pone nginx) o X-Internal-Key (otro servicio);
+#     sin ninguna responde 403 (boletos_common.app.GatewayGuard). Exentos: /health y /.well-known/.
 #
-# Redis: va como SIDECAR dentro de la app catalog (único servicio que lo usa, CONTRATOS §2).
-#   - Comparte la red del pod: escucha solo en 127.0.0.1, inalcanzable para otras apps.
+# Redis: EMBEBIDO en el contenedor de catalog (EMBEDDED_REDIS=1, docker/entrypoint.sh).
+#   - Escucha solo en 127.0.0.1 con contraseña: inalcanzable para otras apps.
 #   - Obliga a catalog a 1 réplica: con 2 réplicas habría 2 Redis distintos y los locks
 #     SET NX EX (RF-44) dejarían de ser exclusivos y el pub/sub del mapa (RF-47) no llegaría a todos.
 #   - Es efímero: si la réplica se reinicia se pierden locks (TTL ≤ 10 min) y la tarea de expiración
 #     de M2 regresa esos asientos a DISPONIBLE. Aceptable para el proyecto.
 #   - Alternativas descartadas: Azure Cache for Redis (≈ 16 USD/mes y ~20 min para crear/destruir,
-#     rompe el ciclo desplegar/quitar) y Redis como app aparte (requiere ingress TCP con VNet propia).
+#     rompe el ciclo desplegar/quitar) y Redis como app aparte (requiere ingress TCP, no hay en express).
 #
 # Réplicas máximas = 1 en los servicios: evita carreras al generar la PKI (M1) o la llave de firma
 # (M4) en el primer arranque y en el encadenamiento de la bitácora (M6). Sobra para la demo.
@@ -28,33 +37,37 @@ resource "azurerm_container_app" "svc" {
   revision_mode                = "Single"
   tags                         = merge(local.tags, { modulo = local.modulo[each.key] })
 
-  identity {
-    type         = "UserAssigned"
-    identity_ids = [azurerm_user_assigned_identity.apps.id]
-  }
-
+  # Registro con las credenciales de ACR (no identidad administrada): en entornos express la
+  # identidad administrada en la app falló con "managed identity bootstrap failed".
   registry {
-    server   = azurerm_container_registry.this.login_server
-    identity = azurerm_user_assigned_identity.apps.id
+    server               = azurerm_container_registry.this.login_server
+    username             = azurerm_container_registry.this.admin_username
+    password_secret_name = "acr-password"
   }
 
+  secret {
+    name  = "acr-password"
+    value = azurerm_container_registry.this.admin_password
+  }
+
+  # Key Vault sigue siendo la fuente de los secretos (los crea Terraform ahí), pero la app recibe el
+  # valor como secreto de Container Apps (cifrado en reposo): los entornos express no admiten
+  # referencias directas a Key Vault (ExpressKeyVaultSecretsNotSupported).
   dynamic "secret" {
     for_each = local.app_secret_names[each.key]
     content {
-      name                = secret.value
-      key_vault_secret_id = azurerm_key_vault_secret.this[secret.value].versionless_id
-      identity            = azurerm_user_assigned_identity.apps.id
+      name  = secret.value
+      value = azurerm_key_vault_secret.this[secret.value].value
     }
   }
 
   ingress {
-    # Solo accesible dentro del entorno (gateway y otros servicios). HTTP plano permitido: sin
-    # allow_insecure_connections el ingress interno responde 301 a HTTPS y httpx
-    # (boletos_common.http) no sigue redirecciones. La llamada sigue autenticada con X-Internal-Key.
-    external_enabled           = false
+    # HTTPS con certificado de Azure. Express no tiene ingress interno con descubrimiento ni HTTP
+    # plano; quien llegue sin X-Gateway-Key / X-Internal-Key recibe 403 (GatewayGuard).
+    external_enabled           = true
     target_port                = 8000
-    transport                  = "auto"
-    allow_insecure_connections = true
+    transport                  = "http" # HTTP/1.1 (express no admite HTTP/2); incluye WebSocket
+    allow_insecure_connections = false
 
     traffic_weight {
       latest_revision = true
@@ -67,10 +80,27 @@ resource "azurerm_container_app" "svc" {
     max_replicas = 1
 
     container {
-      name   = each.key
-      image  = "${azurerm_container_registry.this.login_server}/boletos-${each.key}:${var.image_tag}"
-      cpu    = 0.25
-      memory = "0.5Gi"
+      name  = each.key
+      image = "${azurerm_container_registry.this.login_server}/boletos-${each.key}:${var.image_tag}"
+      # catalog lleva Redis embebido (EMBEDDED_REDIS): más CPU y memoria.
+      cpu    = each.key == "catalog" ? 0.5 : 0.25
+      memory = each.key == "catalog" ? "1Gi" : "0.5Gi"
+
+      dynamic "env" {
+        for_each = each.key == "catalog" ? { EMBEDDED_REDIS = "1" } : {}
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
+
+      dynamic "env" {
+        for_each = each.key == "catalog" ? { REDIS_PASSWORD = "redis-password" } : {}
+        content {
+          name        = env.key
+          secret_name = env.value
+        }
+      }
 
       dynamic "env" {
         for_each = merge(local.common_env, each.key == "catalog" ? { LOCK_TTL_SECONDS = tostring(var.lock_ttl_seconds) } : {})
@@ -116,25 +146,6 @@ resource "azurerm_container_app" "svc" {
         failure_count_threshold = 5
       }
     }
-
-    # Sidecar Redis solo en catalog (ver justificación arriba). Imagen importada a ACR por
-    # azure-up.sh para no depender de los límites de descarga de Docker Hub.
-    dynamic "container" {
-      for_each = each.key == "catalog" ? ["redis"] : []
-      content {
-        # docker-entrypoint.sh baja privilegios al usuario redis; sin persistencia (locks con TTL).
-        name   = "redis"
-        image  = "${azurerm_container_registry.this.login_server}/redis:7-alpine"
-        cpu    = 0.25
-        memory = "0.5Gi"
-        args   = ["sh", "-c", "exec docker-entrypoint.sh redis-server --bind 127.0.0.1 --port 6379 --save '' --appendonly no --requirepass \"$REDIS_PASSWORD\""]
-
-        env {
-          name        = "REDIS_PASSWORD"
-          secret_name = "redis-password"
-        }
-      }
-    }
   }
 
   # Los permisos deben existir antes de la primera revisión (descarga de imagen y lectura de
@@ -149,8 +160,9 @@ resource "azurerm_container_app" "svc" {
 }
 
 # ------------------------------------------------------------------ Gateway (nginx + SPA)
-# Único punto público. Azure le da HTTPS con certificado administrado en
-# https://<prefix>-gateway.<dominio-del-entorno>; HTTP se redirige a HTTPS.
+# La puerta de entrada: https://<prefix>-gateway.<dominio-del-entorno> (HTTPS con certificado
+# administrado por Azure). Es lo único que atiende a un navegador: los servicios exigen la llave
+# que solo el gateway conoce.
 resource "azurerm_container_app" "gateway" {
   name                         = local.app_name["gateway"]
   container_app_environment_id = azurerm_container_app_environment.this.id
@@ -159,20 +171,26 @@ resource "azurerm_container_app" "gateway" {
   revision_mode                = "Single"
   tags                         = merge(local.tags, { modulo = "gateway" })
 
-  identity {
-    type         = "UserAssigned"
-    identity_ids = [azurerm_user_assigned_identity.apps.id]
+  registry {
+    server               = azurerm_container_registry.this.login_server
+    username             = azurerm_container_registry.this.admin_username
+    password_secret_name = "acr-password"
   }
 
-  registry {
-    server   = azurerm_container_registry.this.login_server
-    identity = azurerm_user_assigned_identity.apps.id
+  secret {
+    name  = "acr-password"
+    value = azurerm_container_registry.this.admin_password
+  }
+
+  secret {
+    name  = "gateway-shared-key"
+    value = azurerm_key_vault_secret.this["gateway-shared-key"].value
   }
 
   ingress {
     external_enabled           = true
     target_port                = 8080
-    transport                  = "auto" # HTTP/1.1 con Upgrade para el WebSocket del mapa
+    transport                  = "http" # HTTP/1.1 con Upgrade para el WebSocket del mapa
     allow_insecure_connections = false
 
     traffic_weight {
@@ -199,6 +217,11 @@ resource "azurerm_container_app" "gateway" {
           name  = env.key
           value = env.value
         }
+      }
+
+      env {
+        name        = "GATEWAY_SHARED_KEY"
+        secret_name = "gateway-shared-key"
       }
 
       startup_probe {

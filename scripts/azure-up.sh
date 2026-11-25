@@ -123,26 +123,7 @@ build_image() {  # build_image <repositorio> <Dockerfile relativo a la raíz> [b
   ok "$repo:$TAG"
 }
 
-# Redis (sidecar de catalog): se importa a ACR para no depender de Docker Hub en cada arranque.
-if image_exists "redis:7-alpine"; then
-  ok "redis:7-alpine ya está en ACR"
-else
-  info "Importando redis:7-alpine a ACR…"
-  if ! az acr import --name "$ACR" --source docker.io/library/redis:7-alpine --image redis:7-alpine >"$LOG_DIR/import-redis.log" 2>&1; then
-    if docker info >/dev/null 2>&1; then
-      warn "az acr import falló (¿límite de Docker Hub?); uso Docker local"
-      docker_login
-      docker pull --platform linux/amd64 redis:7-alpine >/dev/null
-      docker tag redis:7-alpine "$LOGIN_SERVER/redis:7-alpine"
-      docker push -q "$LOGIN_SERVER/redis:7-alpine" >/dev/null
-    else
-      tail -n 20 "$LOG_DIR/import-redis.log" >&2
-      die "No se pudo importar redis:7-alpine (reintenta en unos minutos)"
-    fi
-  fi
-  ok "redis:7-alpine"
-fi
-
+# Redis no se importa aparte: va embebido en la imagen de catalog (docker/entrypoint.sh).
 for svc in "${SERVICES[@]}"; do
   [ -d "$ROOT/services/$svc" ] || die "No existe services/$svc"
   build_image "boletos-$svc" docker/service.Dockerfile --build-arg "SVC=$svc"
@@ -177,6 +158,20 @@ if command -v curl >/dev/null 2>&1; then
   else
     warn "M1 aún no responde. Revisa: az containerapp logs show -g $RG -n $APP_IDENTITY --follow"
   fi
+  if curl -fsS --max-time 20 "$URL/api/eventos" >/dev/null 2>&1; then
+    ok "M2 (catalog) responde a través del gateway"
+  else
+    warn "M2 aún no responde (puede estar arrancando). Revisa: az containerapp logs show -g $RG -n ${RG#rg-}-catalog --follow"
+  fi
+  # Los servicios tienen URL propia (entornos express), pero sin la llave del gateway deben negarse.
+  CATALOG_DIRECTO="$(tf output -json service_urls 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["catalog"])' 2>/dev/null || true)"
+  if [ -n "$CATALOG_DIRECTO" ]; then
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$CATALOG_DIRECTO/api/eventos" || true)"
+    if [ "$code" = 403 ]; then ok "Acceso directo a un servicio sin pasar por el gateway → 403"; else warn "Acceso directo a catalog devolvió $code (se esperaba 403)"; fi
+  fi
+fi
+if [ "$(tf_output service_urls_ok || true)" = "false" ]; then
+  warn "Las URLs calculadas de los servicios no coinciden con las de Azure: terraform -chdir=infra/terraform output service_urls"
 fi
 
 cat <<EOF

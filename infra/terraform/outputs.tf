@@ -33,8 +33,14 @@ output "container_apps" {
 }
 
 output "service_urls" {
-  description = "URLs internas (solo alcanzables dentro del entorno)."
+  description = "URL de cada servicio. Sin X-Gateway-Key / X-Internal-Key responden 403."
   value       = local.service_url
+}
+
+# Las URLs se calculan con el dominio del entorno (para evitar ciclos); aquí se comparan con las que
+# Azure asignó de verdad. azure-up.sh avisa si no coinciden.
+output "service_urls_ok" {
+  value = alltrue([for s in local.service_names : "https://${azurerm_container_app.svc[s].ingress[0].fqdn}" == local.service_url[s]])
 }
 
 output "image_tag" {

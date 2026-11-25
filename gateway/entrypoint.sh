@@ -6,6 +6,8 @@
 #                              http://boletos-identity.internal.<dominio>). Default: nombres de compose.
 #   NGINX_RESOLVER             Servidores DNS para nginx. Default: los "nameserver" de /etc/resolv.conf.
 #   TRUSTED_PROXY_CIDRS        Redes de las que se acepta X-Forwarded-For (ingress de Azure / Docker).
+#   GATEWAY_SHARED_KEY         Llave que nginx manda en X-Gateway-Key a cada servicio (Azure). Vacía en
+#                              local: entonces no se manda y los servicios no la exigen.
 set -eu
 
 TEMPLATE="${GATEWAY_TEMPLATE:-/etc/nginx/boletos/gateway.conf.template}"
@@ -67,16 +69,24 @@ for cidr in $TRUSTED_PROXY_CIDRS; do
 done
 export REAL_IP_DIRECTIVES
 
+# --- Llave del gateway ----------------------------------------------------------------------------
+# Va literal dentro de la configuración de nginx: solo se aceptan caracteres seguros.
+GATEWAY_SHARED_KEY="${GATEWAY_SHARED_KEY:-}"
+printf '%s' "$GATEWAY_SHARED_KEY" | grep -Eq '^[A-Za-z0-9_-]*$' \
+  || die "GATEWAY_SHARED_KEY solo admite letras, dígitos, '-' y '_'"
+export GATEWAY_SHARED_KEY
+
 # --- Render -------------------------------------------------------------------------------------
 # Lista explícita: las variables propias de nginx ($host, $uri, …) no se tocan.
 mkdir -p /tmp/nginx
 # shellcheck disable=SC2016 # la lista de variables va literal para envsubst
-envsubst '${NGINX_RESOLVER} ${REAL_IP_DIRECTIVES} ${IDENTITY_URL} ${CATALOG_URL} ${PAYMENTS_URL} ${ISSUANCE_URL} ${WALLET_URL} ${ACCESS_URL}' \
+envsubst '${NGINX_RESOLVER} ${REAL_IP_DIRECTIVES} ${GATEWAY_SHARED_KEY} ${IDENTITY_URL} ${CATALOG_URL} ${PAYMENTS_URL} ${ISSUANCE_URL} ${WALLET_URL} ${ACCESS_URL}' \
   < "$TEMPLATE" > "$OUT"
 
 log "resolver DNS: $NGINX_RESOLVER"
 log "M1 $IDENTITY_URL | M2 $CATALOG_URL | M3 $PAYMENTS_URL"
 log "M4 $ISSUANCE_URL | M5 $WALLET_URL | M6 $ACCESS_URL"
+if [ -n "$GATEWAY_SHARED_KEY" ]; then log "X-Gateway-Key: activa"; else log "X-Gateway-Key: no configurada"; fi
 
 if [ "$#" -eq 0 ]; then
   set -- nginx -g "daemon off;"
