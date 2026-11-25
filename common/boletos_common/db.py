@@ -25,7 +25,11 @@ def ensure_database(url: str) -> None:
 
 
 def make_engine(url: str) -> Engine:
-    return create_engine(url, pool_pre_ping=True, pool_size=5, max_overflow=10, future=True)
+    # Pool por servicio (5 + 10). Con 6 servicios no debe rebasar el límite de conexiones de PostgreSQL B1ms;
+    # ajustable con DB_POOL_SIZE / DB_MAX_OVERFLOW si se escala el servidor de base de datos.
+    import os
+    return create_engine(url, pool_pre_ping=True, pool_size=int(os.environ.get("DB_POOL_SIZE", "5")),
+                         max_overflow=int(os.environ.get("DB_MAX_OVERFLOW", "10")), pool_timeout=10, future=True)
 
 
 def session_factory(engine: Engine) -> sessionmaker[Session]:
