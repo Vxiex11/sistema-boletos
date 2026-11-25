@@ -34,6 +34,7 @@ function CodeCard({ code, onDone }) {
         <span className={`num ${expired ? 'bad-text' : left < 120 ? 'warn-text' : 'muted'}`}>{expired ? 'Este código expiró. Genera otro.' : `Vence en ${formatCountdown(left)}`}</span>
         <Button
           size="sm"
+          variant="tinted"
           onClick={() =>
             navigator.clipboard
               ?.writeText(code.code)

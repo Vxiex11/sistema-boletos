@@ -1,159 +1,107 @@
-.page-title {
-  font-size: clamp(2.75rem, 5.6vw, 4.5rem);
-}
-
-.section-title {
-  font-size: clamp(1.75rem, 3vw, 2.25rem);
-}
-
-.lead {
-  font-size: 1.12rem;
-  color: var(--text-2);
-  max-width: 60ch;
-}
-
-.back-link {
-  display: inline-block;
-  margin-bottom: 20px;
-  color: var(--text-2);
-  font-size: 0.95rem;
-}
-
-.back-link:hover {
-  color: var(--text);
-}
-
-.icon-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border-radius: var(--r-btn);
-  border: 0;
-  background: transparent;
-  color: var(--text-2);
-  cursor: pointer;
-}
-
-.icon-btn:hover:not(:disabled) {
-  background: var(--surface);
-  color: var(--text);
-}
-
-.icon-btn svg {
-  width: 18px;
-  height: 18px;
-}
-
-.icon-btn--sm {
-  width: 30px;
-  height: 30px;
-}
-
-.icon-btn--sm svg {
-  width: 15px;
-  height: 15px;
-}
-
-.icon-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.spinner--xs {
-  width: 12px;
-  height: 12px;
-  border-width: 2px;
-}
-
-.spinner--lg {
-  width: 44px;
-  height: 44px;
-  border-width: 3.5px;
-}
-
-/* Hero de la cartelera y de cómo funciona */
-.hero {
-  display: grid;
-  gap: 18px;
-  padding: clamp(8px, 2vw, 24px) 0 clamp(32px, 5vw, 56px);
-  max-width: 980px;
-}
-
-.hero__title {
-  font-size: clamp(3rem, 8vw, 6.5rem);
-  line-height: 0.88;
-  color: var(--tinta);
-}
-
-.hero__lead {
-  font-size: clamp(1.06rem, 1.5vw, 1.25rem);
-  color: var(--text-2);
-  max-width: 58ch;
-}
-
-/* ---------- Acceso ---------- */
+/* ---------- Acceso: columna centrada al estilo de la cuenta de Apple ---------- */
 
 .auth-page {
-  display: grid;
-  grid-template-columns: minmax(0, 440px) minmax(0, 400px);
-  justify-content: center;
-  align-items: start;
-  gap: clamp(32px, 6vw, 96px);
+  max-width: calc(var(--w-read) + 2 * var(--gutter));
+  padding-top: 40px;
 }
 
-.auth-card {
+.auth {
   display: grid;
-  gap: 24px;
+  gap: 28px;
+  width: min(100%, 400px);
+  margin: 0 auto;
 }
 
-.auth-card h1 {
-  font-size: clamp(2.75rem, 5vw, 3.75rem);
+.auth__intro {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.auth__intro h1 {
+  margin-top: 6px;
+  font-size: 34px;
+  letter-spacing: -0.024em;
+}
+
+@media (min-width: 768px) {
+  .auth-page {
+    padding-top: 80px;
+  }
+  .auth__intro h1 {
+    font-size: 40px;
+  }
+}
+
+.auth__intro p {
+  max-width: 34ch;
+  color: var(--text-2);
+}
+
+.auth__glyph {
+  color: var(--text);
+}
+
+.auth__form .btn--primary {
+  margin-top: 6px;
 }
 
 .auth-switch {
-  font-size: 0.98rem;
+  font-size: 15px;
   color: var(--text-2);
+  text-align: center;
 }
 
 .auth-aside {
-  display: grid;
-  gap: 16px;
-  padding: 24px 0 0;
-  border-top: 3px solid var(--telon);
+  max-width: 760px;
+  margin: 80px auto 0;
+  padding-top: 40px;
+  border-top: 1px solid var(--separator);
 }
 
-.auth-aside h2 {
-  font-size: 1.75rem;
+.auth-aside__title {
+  margin-bottom: 24px;
+  font-size: 21px;
+  font-weight: 600;
+  text-align: center;
 }
 
 .auth-aside__list {
-  list-style: none;
+  display: grid;
+  gap: 24px 40px;
   margin: 0;
   padding: 0;
-  display: grid;
+  list-style: none;
+}
+
+@media (min-width: 640px) {
+  .auth-aside__list {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 .auth-aside__list li {
   display: grid;
-  gap: 2px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--rule);
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 2px;
+}
+
+.auth-aside__list svg {
+  grid-row: 1 / 3;
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
 }
 
 .auth-aside__list strong {
-  font-size: 1rem;
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .auth-aside__list span {
+  font-size: 14px;
+  line-height: 1.43;
   color: var(--text-2);
-  font-size: 0.94rem;
-}
-
-@media (max-width: 860px) {
-  .auth-page {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: calc(520px + 2 * var(--gutter));
-  }
 }

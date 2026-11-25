@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { errorMessage } from '../api/client.js';
 import { Button, Notice } from '../components/ui.jsx';
 import AuthAside from './AuthAside.jsx';
+import { Glyph } from '../components/Icons.jsx';
 
 export function homeFor(role) {
   if (role === 'staff') return '/staff/escaner';
@@ -53,12 +54,13 @@ export default function Login() {
 
   return (
     <main className="page auth-page">
-      <section className="auth-card">
-        <div className="stack stack--sm">
+      <section className="auth">
+        <div className="auth__intro">
+          <Glyph size={44} className="auth__glyph" />
           <h1>Inicia sesión</h1>
           <p className="muted">Entra con tu correo para apartar asientos, pagar y ver tus boletos.</p>
         </div>
-        <form className="form" onSubmit={onSubmit} noValidate>
+        <form className="form auth__form" onSubmit={onSubmit} noValidate>
           <div className="field">
             <label htmlFor="email">Correo</label>
             <input id="email" className="input" type="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} />

@@ -1,167 +1,197 @@
-/* ---------- Checkout: comprobante de taquilla + pasos de pago ---------- */
+/* ---------- Pago: hojas al estilo Apple Pay sobre fondo agrupado ---------- */
+
+.checkout__head {
+  margin-bottom: 24px;
+}
 
 .lock-timer {
-  display: grid;
-  justify-items: end;
-  line-height: 1;
-  gap: 4px;
-  font-size: 0.92rem;
-  color: var(--tinta-2);
+  font-size: 15px;
+  color: var(--text-2);
 }
 
 .lock-timer .digits {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 3rem;
-  color: var(--tinta);
+  margin-left: 4px;
+  font-weight: 600;
+  color: var(--text);
 }
 
-.lock-timer.is-low .digits,
-.lock-timer.is-low span {
-  color: var(--falso);
+.lock-timer.is-low .digits {
+  color: var(--bad);
 }
 
 .checkout__grid {
   display: grid;
-  grid-template-columns: minmax(0, 520px) minmax(0, 1fr);
-  gap: clamp(28px, 5vw, 72px);
+  gap: 20px;
   align-items: start;
 }
 
 .checkout__left {
   display: grid;
-  gap: 28px;
-}
-
-/* Comprobante: papel con borde dentado abajo */
-.receipt {
-  --tooth: 10px;
-  position: relative;
-  display: grid;
   gap: 20px;
-  padding: 26px 28px calc(30px + var(--tooth));
-  background: var(--papel-2);
-  -webkit-mask:
-    linear-gradient(#000, #000) top / 100% calc(100% - var(--tooth)) no-repeat,
-    conic-gradient(from 135deg at 50% 0, #000 90deg, transparent 0) bottom / calc(var(--tooth) * 2) var(--tooth) repeat-x;
-  mask:
-    linear-gradient(#000, #000) top / 100% calc(100% - var(--tooth)) no-repeat,
-    conic-gradient(from 135deg at 50% 0, #000 90deg, transparent 0) bottom / calc(var(--tooth) * 2) var(--tooth) repeat-x;
+  min-width: 0;
 }
 
-.receipt__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  padding-bottom: 14px;
-  border-bottom: 2px solid var(--tinta);
+/* Teléfono: el resumen, luego el paso de pago y al final la explicación criptográfica */
+@media (max-width: 899px) {
+  .checkout__left {
+    display: contents;
+  }
+  .summary {
+    order: 1;
+  }
+  .pay {
+    order: 2;
+  }
+  .protect {
+    order: 3;
+  }
 }
 
-.receipt__title {
-  font-size: 2rem;
+@media (min-width: 900px) {
+  .checkout__grid {
+    grid-template-columns: minmax(0, 1fr) 400px;
+    gap: 24px;
+  }
+  .pay {
+    position: sticky;
+    top: calc(var(--nav-h) + 24px);
+  }
 }
 
-.receipt__folio {
-  font-size: 0.9rem;
-  color: var(--tinta-2);
+/* Resumen */
+.summary,
+.pay {
+  border-radius: var(--r-panel);
+  background: var(--cell);
+  padding: 24px 20px;
 }
 
-.receipt__folio .mono {
-  color: var(--tinta);
+@media (min-width: 768px) {
+  .summary,
+  .pay {
+    padding: 32px;
+  }
 }
 
-.receipt__event {
+.summary__event {
   display: grid;
   gap: 2px;
+  padding-bottom: 18px;
 }
 
-.receipt__name {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 2rem;
-  line-height: 1;
-  margin-bottom: 6px;
+.summary__name {
+  margin-bottom: 4px;
+  font-size: 24px;
+  line-height: 1.17;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
-.receipt__items {
+.summary__items {
   width: 100%;
   border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
 }
 
-.receipt__items thead th {
-  padding: 0 0 8px;
-  font-size: 0.85rem;
-  color: var(--tinta-2);
-  text-align: left;
-  border-bottom: 1px solid var(--regla);
+.summary__items td {
+  padding: 12px 0;
+  border-top: 1px solid var(--separator);
+  vertical-align: baseline;
 }
 
-.receipt__items td {
-  padding: 10px 0;
-  border-bottom: 1px dashed #c9bcc1;
-}
-
-.receipt__items .num-cell {
+.summary__items .num-cell {
   text-align: right;
   white-space: nowrap;
   padding-left: 16px;
 }
 
-.receipt__items tfoot th,
-.receipt__items tfoot td {
-  padding-top: 16px;
-  border-top: 2px solid var(--tinta);
-  border-bottom: 0;
-  vertical-align: top;
+.summary__total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-top: 18px;
+  border-top: 1px solid var(--hairline);
 }
 
-.receipt__items tfoot th {
-  text-align: left;
-  font-size: 1.05rem;
-}
-
-.receipt__by {
-  display: block;
-  font-size: 0.85rem;
-  font-weight: 400;
-  color: var(--tinta-2);
-  max-width: 34ch;
-}
-
-.receipt__total {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 2.4rem;
-  line-height: 1;
-}
-
-/* Secuencia de protección */
-.protect__steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.summary__total-label {
   display: grid;
-  gap: 18px;
+  gap: 2px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.summary__by {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-2);
+  letter-spacing: 0;
+}
+
+.summary__amount {
+  font-size: 40px;
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.summary__folio {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.summary .notice {
+  margin-top: 16px;
+  background: var(--bg-grouped);
+}
+
+/* ---------- Cómo se protege tu orden: lista de funciones ---------- */
+
+.protect__steps {
+  display: grid;
+  gap: 22px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .protect__steps li {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr);
-  gap: 12px;
+  gap: 14px;
 }
 
-.protect__num {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 2.25rem;
-  line-height: 0.9;
-  color: var(--regla);
+.protect__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  transition: background-color 0.35s var(--ease), color 0.35s var(--ease);
 }
 
-.protect__steps li.is-done .protect__num {
-  color: var(--telon);
+.protect__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.is-done .protect__icon {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.is-done .protect__icon svg {
+  animation: mark-pop 0.45s var(--spring);
+}
+
+@keyframes mark-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
 }
 
 .protect__body {
@@ -170,60 +200,62 @@
   min-width: 0;
 }
 
-.protect__title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
+.protect__title strong {
+  font-weight: 600;
 }
 
-.protect__done {
-  margin-left: auto;
-  font-size: 0.85rem;
-}
-
-.protect__body > p.muted {
-  font-size: 0.95rem;
+.protect__text {
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--text-2);
 }
 
 .protect__kv {
-  margin: 6px 0 0;
   display: grid;
-  border-top: 1px solid var(--regla);
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--bg-grouped);
+  animation: fade-in 0.4s var(--ease);
 }
 
-.protect__kv div {
+.protect__kv > div {
   display: grid;
-  grid-template-columns: 130px minmax(0, 1fr);
-  gap: 10px;
-  padding: 5px 0;
-  border-bottom: 1px solid var(--regla);
-  font-size: 0.88rem;
+  grid-template-columns: 9.5em minmax(0, 1fr);
+  gap: 12px;
 }
 
 .protect__kv dt {
-  color: var(--tinta-2);
+  font-size: 12px;
+  color: var(--text-2);
+  letter-spacing: 0;
 }
 
 .protect__kv dd {
   margin: 0;
-  font-size: 0.8rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .protect__foot {
-  margin-top: 18px;
-  font-size: 0.9rem;
-  color: var(--tinta-2);
+  margin-top: 22px;
+  font-size: 14px;
+  color: var(--text-2);
 }
 
-/* Paso de pago */
+@media (max-width: 480px) {
+  .protect__kv > div {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+/* ---------- Paso de pago ---------- */
+
 .pay {
   display: grid;
-  gap: 16px;
-  max-width: 560px;
+  gap: 20px;
 }
 
 .pay__head {
@@ -232,128 +264,156 @@
 }
 
 .pay__step {
-  font-weight: 700;
-  color: var(--telon);
+  font-size: 14px;
+  color: var(--text-2);
 }
 
 .pay__title {
-  font-size: clamp(2rem, 3.4vw, 2.75rem);
+  font-size: 28px;
+  line-height: 1.14;
+  letter-spacing: -0.022em;
 }
 
 .pay__note {
-  font-size: 0.88rem;
-  color: var(--tinta-2);
+  font-size: 12px;
+  color: var(--text-2);
+  text-align: center;
 }
 
+.stripe-mount {
+  min-height: 160px;
+}
+
+/* Tarjetas de prueba: filas tipo selector, bien rotuladas */
 .test-cards {
-  display: grid;
-  gap: 8px;
   margin: 0;
   padding: 0;
   border: 0;
   min-width: 0;
 }
 
-.test-cards legend {
+.test-cards__legend {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 10px;
   padding: 0;
-  margin-bottom: 6px;
+  font-size: 15px;
+}
+
+.test-cards__legend strong {
+  font-weight: 600;
+}
+
+.test-cards__legend span {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+
+.test-cards__list {
+  border-radius: var(--r-cell);
+  background: var(--bg-grouped);
+  overflow: hidden;
 }
 
 .test-card {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  min-height: 48px;
-  padding: 10px 14px;
-  border-radius: var(--r-box);
-  border: 1.5px solid var(--regla);
-  background: var(--papel);
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 14px;
+  border: 0;
+  background: none;
   text-align: left;
-  cursor: pointer;
-  font-size: 0.95rem;
+  transition: background-color 0.2s var(--ease);
+}
+
+.test-card + .test-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 44px;
+  right: 0;
+  height: 1px;
+  background: var(--separator);
 }
 
 .test-card:hover {
-  border-color: var(--campo);
+  background: rgba(0, 0, 0, 0.03);
 }
 
-.test-card.is-active {
-  border-color: var(--telon);
-  box-shadow: inset 4px 0 0 var(--telon);
+.test-card__radio {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--hairline);
+  flex: none;
+  transition: box-shadow 0.25s var(--ease);
 }
 
-.stripe-mount {
-  min-height: 60px;
+.test-card.is-active .test-card__radio {
+  box-shadow: inset 0 0 0 6px var(--accent);
 }
+
+.test-card__body {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.test-card__num {
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.test-card .estado {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+/* ---------- Resultado ---------- */
 
 .pay__result {
   display: grid;
-  justify-items: start;
+  justify-items: center;
   gap: 12px;
-  padding: 8px 0;
+  padding: 12px 0 4px;
+  text-align: center;
 }
 
-.pay__result p {
-  max-width: 46ch;
+.pay__result .btn {
+  margin-top: 8px;
 }
 
-.pay__mark {
-  width: 56px;
-  height: 56px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: #fff;
+.result-mark {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 6px;
+  fill: none;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: mark-pop 0.6s var(--spring);
 }
 
-.pay__mark svg {
-  width: 30px;
-  height: 30px;
-  stroke-width: 2.6;
+.result-mark--ok {
+  stroke: var(--ok);
 }
 
-.pay__result--ok .pay__mark {
-  background: var(--valido);
+.result-mark--bad {
+  stroke: var(--bad);
 }
 
-.pay__result--fail .pay__mark {
-  background: var(--falso);
+.result-mark path {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: draw 0.5s 0.18s var(--ease) forwards;
 }
 
-@media (max-width: 980px) {
-  .checkout__grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  /* teléfono: comprobante, luego el pago y al final la explicación */
-  .checkout__left {
-    display: contents;
-  }
-  .receipt {
-    order: 0;
-  }
-  .pay {
-    order: 1;
-    max-width: none;
-  }
-  .protect {
-    order: 2;
-  }
-}
-
-@media (max-width: 560px) {
-  .receipt {
-    padding: 20px 18px calc(24px + var(--tooth));
-    margin: 0 calc(var(--gutter) * -1);
-  }
-  .lock-timer {
-    justify-items: start;
-  }
-  .lock-timer .digits {
-    font-size: 2.4rem;
-  }
-  .protect__kv div {
-    grid-template-columns: 1fr;
-    gap: 0;
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
   }
 }

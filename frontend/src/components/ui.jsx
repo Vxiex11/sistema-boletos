@@ -1,11 +1,17 @@
 import { useEffect } from 'react';
 import { Icon } from './Icons.jsx';
 
-export function Spinner({ label }) {
-  return <span className="spinner" role="status" aria-label={label || 'Cargando'} />;
+export function Spinner({ label, className = '' }) {
+  return <span className={`spinner ${className}`} role="status" aria-label={label || 'Cargando'} />;
 }
 
-/** Botón con estado de carga. */
+/**
+ * Botón con estado de carga.
+ *  - primary: píldora de acento (la acción principal de la vista)
+ *  - (sin variante) / ghost: texto de acento, sin caja
+ *  - tinted: píldora con tinte suave de acento
+ *  - danger: texto rojo
+ */
 export function Button({ variant, size, block, loading, children, className = '', ...rest }) {
   const cls = ['btn', variant && `btn--${variant}`, size && `btn--${size}`, block && 'btn--block', className].filter(Boolean).join(' ');
   return (
@@ -21,22 +27,22 @@ export function StateBlock({ kind = 'empty', icon, title, children, action }) {
   return (
     <div className={`state state--${kind}`}>
       {kind === 'loading' ? (
-        <Spinner />
+        <Spinner className="spinner--lg" />
       ) : (
         <div className="state__icon">
           <Icon name={icon || (kind === 'error' ? 'alert' : 'info')} />
         </div>
       )}
-      {title && <h3>{title}</h3>}
-      {children && <p>{children}</p>}
-      {action}
+      {title && <h2 className="state__title">{title}</h2>}
+      {children && <p className="state__text">{children}</p>}
+      {action && <div className="state__action">{action}</div>}
     </div>
   );
 }
 
 const NOTICE_ICON = { error: 'alert', warn: 'alert', ok: 'shield' };
 
-/** Aviso con filete lateral. kind: error | warn | ok | (neutro). */
+/** Aviso en línea. kind: error | warn | ok | (neutro). */
 export function Notice({ kind, icon, children }) {
   return (
     <div className={`notice ${kind ? `notice--${kind}` : ''}`} role={kind === 'error' ? 'alert' : undefined}>
@@ -61,22 +67,17 @@ const ESTADO = {
   REVOCADO: ['bad', 'Revocado'],
 };
 
-/** Estado como texto de color con un cuadrito tipo butaca (en lugar de pastillas). */
+/** Estado como texto con un punto de color (sin pastillas). */
 export function Estado({ estado, tone, children }) {
   const [t, label] = ESTADO[String(estado || '').toUpperCase()] || [tone, estado];
   return <span className={`estado ${tone || t ? `estado--${tone || t}` : ''}`}>{children || label}</span>;
 }
 
-/** Cifras de ancho fijo para la fuente de cartel (evita que el contador "baile"). */
+/** Cifras tabulares (el contador no "baila" al cambiar). */
 export function Digits({ value, className = '' }) {
-  const s = String(value);
   return (
     <span className={`digits ${className}`} aria-hidden="true">
-      {s.split('').map((c, i) => (
-        <span key={i} className={/\d/.test(c) ? undefined : 'sep'}>
-          {c}
-        </span>
-      ))}
+      {String(value)}
     </span>
   );
 }

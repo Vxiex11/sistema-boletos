@@ -23,8 +23,8 @@ export function parseFilas(text) {
   return [...new Set(out)];
 }
 
-// Color de referencia de cada zona (lo guarda el catálogo). Tonos derivados de la paleta.
-const ZONE_COLORS = ['#74203F', '#B98A2E', '#6B5A60', '#4E1229', '#8C6722'];
+// Color de referencia de cada zona (lo guarda el catálogo). Tonos fríos de la paleta del sistema.
+const ZONE_COLORS = ['#0A84FF', '#5E5CE6', '#64D2FF', '#BF5AF2', '#30D158'];
 const blankZone = (i) => ({ nombre: '', precio: '', color: ZONE_COLORS[i % ZONE_COLORS.length], filas: '', asientos: '' });
 
 function in14Days() {
@@ -106,7 +106,7 @@ function EventoForm({ evento, onClose, onSaved }) {
   return (
     <Modal onClose={onClose} labelledBy={titleId}>
       <form className="form" onSubmit={submit}>
-        <div className="stack stack--sm">
+        <div className="stack stack--sm modal__head">
           <h2 id={titleId}>{editing ? 'Editar evento' : 'Nuevo evento'}</h2>
           {editing && <p className="muted">Cambia los datos generales. Las zonas, los precios y los asientos quedan como se crearon.</p>}
         </div>
@@ -158,8 +158,8 @@ function EventoForm({ evento, onClose, onSaved }) {
               </div>
             ))}
             <div>
-              <button type="button" className="link-btn" onClick={() => setZonas((zs) => [...zs, blankZone(zs.length)])}>
-                Agregar zona
+              <button type="button" className="link-btn zones__add" onClick={() => setZonas((zs) => [...zs, blankZone(zs.length)])}>
+                <Icon name="plus" /> Agregar zona
               </button>
             </div>
             <span className="field__hint">Escribe las filas como rango (A-F) o como lista (A, B, C). El precio se guarda en centavos.</span>
@@ -203,7 +203,7 @@ export default function Eventos() {
     <div className="stack">
       <div className="admin-bar">
         <p className="muted">Los eventos nacen como borrador. Publícalos para que aparezcan en la cartelera.</p>
-        <Button variant="primary" onClick={() => setForm({})}>
+        <Button variant="primary" size="sm" onClick={() => setForm({})}>
           <Icon name="plus" /> Nuevo evento
         </Button>
       </div>

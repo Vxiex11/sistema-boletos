@@ -12,11 +12,12 @@ import { ellipsize } from '../crypto/encoding.js';
 import { decodeJws } from '../crypto/jws.js';
 import { QR_WINDOW_SECONDS, generateDynamicQr, msUntilNextWindow } from '../crypto/qr.js';
 import QrCanvas from '../components/QrCanvas.jsx';
+import { Glyph, Icon } from '../components/Icons.jsx';
 import { Button, Digits, Notice, StateBlock } from '../components/ui.jsx';
 import { clockOffsetMs, nowMs } from '../lib/clock.js';
-import { folio, formatTime, formatWhen, zoneLabel } from '../lib/format.js';
+import { folio, formatShortDate, formatTime, zoneLabel } from '../lib/format.js';
 import { getQrSession, loadCachedTickets, syncTickets, ticketView } from '../lib/walletSync.js';
-import { SignatureStamp, useVerifications } from './Wallet.jsx';
+import { SignatureSeal, useVerifications } from './Wallet.jsx';
 
 /** Rota el QR justo en el cambio de ventana (no con un intervalo fijo que se desfasaría). */
 function useDynamicQr({ session, ticket, active }) {
@@ -55,8 +56,8 @@ function useDynamicQr({ session, ticket, active }) {
   return { qr, error };
 }
 
-/** Contador suave (rAF) de los segundos restantes de la ventana, con barra bajo el QR. */
-function WindowCountdown({ w }) {
+/** Contador suave (rAF) de los segundos restantes de la ventana: barra delgada, segundos y reloj vivo (RF-24/25). */
+function WindowCountdown() {
   const barRef = useRef(null);
   const [secs, setSecs] = useState(QR_WINDOW_SECONDS);
   const [clock, setClock] = useState(formatTime(nowMs()));
@@ -78,20 +79,17 @@ function WindowCountdown({ w }) {
     return () => cancelAnimationFrame(raf);
   }, []);
   return (
-    <div className="qr-timer">
+    <div className={`qr-timer ${secs <= 3 ? 'is-low' : ''}`}>
       <div className="qr-timer__bar" aria-hidden="true">
         <span ref={barRef} />
       </div>
       <div className="qr-timer__row">
-        <span className={`qr-timer__num ${secs <= 3 ? 'is-low' : ''}`} aria-hidden="true">
-          <Digits value={String(secs).padStart(2, '0')} />
+        <span className="qr-timer__text">
+          Cambia en <Digits value={secs} /> s<span className="visually-hidden">. El código cambia en {secs} segundos.</span>
         </span>
-        <p className="qr-timer__text">
-          <span>El código cambia en {secs} s</span>
-          <span className="qr-timer__meta">
-            <span className="num">{clock}</span>, ventana <span className="mono">{w}</span>
-          </span>
-        </p>
+        <span className="qr-timer__clock num" aria-hidden="true">
+          {clock}
+        </span>
       </div>
     </div>
   );
@@ -108,6 +106,7 @@ export default function Ticket() {
   const [session, setSession] = useState(null);
   const [sessionError, setSessionError] = useState(null);
   const [flip, setFlip] = useState(false);
+  const qrBoxRef = useRef(null);
   // En escritorio hay espacio al lado del boleto: los detalles criptográficos empiezan abiertos.
   const [detailsOpen, setDetailsOpen] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(min-width: 900px)').matches);
 
@@ -187,14 +186,14 @@ export default function Ticket() {
   if (loading && !ticket) {
     return (
       <main className="page ticket-page">
-        <div className="placeholder" style={{ height: 640, maxWidth: 440 }} />
+        <div className="placeholder pass-placeholder pass-placeholder--tall" />
       </main>
     );
   }
   if (!ticket) {
     return (
       <main className="page page--narrow">
-        <StateBlock kind="error" title="No encontramos este boleto" action={<Link className="btn" to="/wallet">Volver a mis boletos</Link>}>
+        <StateBlock kind="error" title="No encontramos este boleto" action={<Link className="btn btn--primary" to="/wallet">Volver a mis boletos</Link>}>
           {errorMessage(loadError)}. Sincroniza Mis boletos y ábrelo de nuevo desde la lista.
         </StateBlock>
       </main>
@@ -205,89 +204,106 @@ export default function Ticket() {
   const sessionExpired = session && Number(session.exp) * 1000 < nowMs();
   const holder = profile.nombre || profile.email;
 
+  const field = (label, value, cls = '') => (
+    <div className={`pass-field ${cls}`}>
+      <dt className="pass-field__label">{label}</dt>
+      <dd className="pass-field__value">{value}</dd>
+    </div>
+  );
+
   return (
     <main className="page ticket-page">
       <Link to="/wallet" className="back-link">
-        Volver a mis boletos
+        <Icon name="chevronLeft" />
+        Mis boletos
       </Link>
 
       <div className="ticket-layout">
-        <article className={`ticket ${!active ? 'ticket--inactive' : ''}`} aria-label={`Boleto para ${v.evento}, fila ${v.fila}, asiento ${v.numero}`}>
-          <div className="ticket__body">
-            <div className="ticket__top">
-              <span className="ticket__brand">Taquilla ESCOM</span>
+        <article className={`pass pass--ticket ${!active ? 'pass--inactive' : ''}`} aria-label={`Boleto para ${v.evento}, fila ${v.fila}, asiento ${v.numero}`}>
+          {active && <div className="pass__sheen" aria-hidden="true" />}
+          <div className="pass__head">
+            <span className="pass__brand">
+              <Glyph size={18} />
+              Taquilla ESCOM
+            </span>
+            <div className="pass-field pass-field--end">
+              <span className="pass-field__label">Fecha</span>
+              <span className="pass-field__value">{formatShortDate(v.fecha)}</span>
             </div>
-            <h1 className="ticket__event">{v.evento}</h1>
-            <p className="ticket__when">{formatWhen(v.fecha, v.inicio)}</p>
-            <p className="ticket__venue">Auditorio de ESCOM-IPN</p>
-            <dl className="ticket__seat">
-              <div className="ticket__zone">
-                <dt>Zona</dt>
-                <dd>{zoneLabel(v.zona)}</dd>
-              </div>
-              <div>
-                <dt>Fila</dt>
-                <dd>{v.fila}</dd>
-              </div>
-              <div>
-                <dt>Asiento</dt>
-                <dd>{v.numero}</dd>
-              </div>
-            </dl>
-            {estado === 'ACTIVO' && <SignatureStamp result={verification} className="ticket__stamp" />}
           </div>
 
-          <div className="ticket__talon">
+          <h1 className="pass__event">{v.evento}</h1>
+
+          <dl className="pass__fields pass__fields--seat">
+            {field('Zona', zoneLabel(v.zona), 'pass-field--grow')}
+            {field('Fila', v.fila)}
+            {field('Asiento', v.numero)}
+          </dl>
+          <dl className="pass__fields">
+            {field('Hora', v.inicio || '—')}
+            {field('Auditorio', 'ESCOM-IPN', 'pass-field--grow')}
+          </dl>
+
+          {estado === 'ACTIVO' && <SignatureSeal result={verification} className="pass__seal" />}
+
+          <div className="pass__code">
             {estado !== 'ACTIVO' ? (
-              <div className="qr-shield qr-shield--void">
-                <div className="qr-placeholder" />
-                <span className="void-stamp">{estado === 'USADO' ? 'Ya ingresó' : zoneLabel(estado)}</span>
+              <div className="pass__void">
+                <svg viewBox="0 0 64 64" className="pass__void-mark" aria-hidden="true">
+                  <circle cx="32" cy="32" r="29" />
+                  <path d="M20 33l8 8 16-17" />
+                </svg>
+                <p className="pass__void-title">{estado === 'USADO' ? 'Ya ingresó' : zoneLabel(estado)}</p>
+                <p className="pass__void-text">{estado === 'USADO' ? 'Este boleto ya se usó para entrar. El código no se muestra de nuevo.' : 'Este boleto ya no es válido para entrar.'}</p>
               </div>
             ) : verification && !verification.valid && !verification.error ? (
               <Notice kind="error" icon="shieldOff">
                 La firma de este boleto no es válida ({verification.reason}). No lo presentes en la entrada; escribe a la taquilla para revisarlo.
               </Notice>
             ) : sessionError && !session ? (
-              <div className="stack" style={{ width: '100%' }}>
+              <div className="stack stack--sm">
                 <Notice kind="warn" icon="wifiOff">
                   No pudimos preparar el código: {errorMessage(sessionError)}. La primera vez en este dispositivo necesitas conexión.
                 </Notice>
-                {isAuthenticated && <Button onClick={() => loadSession(true)}>Reintentar</Button>}
+                {isAuthenticated && (
+                  <Button variant="tinted" onClick={() => loadSession(true)}>
+                    Reintentar
+                  </Button>
+                )}
               </div>
             ) : !qr ? (
-              <div className="qr-shield">
+              <div className="qr-box">
                 <div className="qr-placeholder" />
               </div>
             ) : (
               <>
-                <div className={`qr-shield ${flip ? 'is-flipping' : ''}`}>
-                  <QrCanvas value={qr.content} size={320} label={`Código QR del boleto, ventana ${qr.w}`} />
-                  <div className="qr-sweep" aria-hidden="true" />
-                  <div className="qr-watermark" aria-hidden="true">
-                    <span>{holder}</span>
+                <div className="qr-box" ref={qrBoxRef}>
+                  <div className={`qr-shield ${flip ? 'is-flipping' : ''}`}>
+                    <QrCanvas value={qr.content} size={300} fitRef={qrBoxRef} label={`Código QR del boleto, ventana ${qr.w}`} />
                   </div>
                 </div>
-                <WindowCountdown w={qr.w} />
+                <WindowCountdown />
+                {/* RF-25: barrido de luz holográfica. Tinte claro con multiply: los módulos negros siguen negros. */}
+                <div className="qr-sweep" aria-hidden="true" />
               </>
             )}
             {sessionExpired && <Notice kind="warn">La sesión del código venció. Conéctate a internet para renovarla.</Notice>}
             {qrError && <Notice kind="error">{errorMessage(qrError)}</Notice>}
-            <p className="ticket__holder">
-              <span>
-                Titular: <strong>{holder}</strong>
-              </span>
-              <span>
-                Folio <span className="mono">{folio(ticket.ticket_id)}</span>
-              </span>
-            </p>
           </div>
+
+          <p className="pass__holder">
+            <span className="pass__holder-name">{holder}</span>
+            <span>
+              Folio <span className="mono">{folio(ticket.ticket_id)}</span>
+            </span>
+          </p>
         </article>
 
         <aside className="ticket-side">
-          <section className="stack stack--sm">
+          <section className="ticket-side__block">
             <h2 className="ticket-side__title">En la entrada</h2>
             <p>
-              Sube el brillo y muestra este código al personal de la puerta. El código cambia cada {QR_WINDOW_SECONDS} segundos, así que una captura de pantalla deja de servir en menos de medio minuto.
+              Sube el brillo y muestra este código al personal de la puerta. Cambia cada {QR_WINDOW_SECONDS} segundos, así que una captura de pantalla deja de servir en menos de medio minuto.
             </p>
             {session?.source === 'cache' && <p className="muted">Este código se generó sin conexión con la llave de sesión guardada en tu teléfono; la puerta lo valida igual.</p>}
           </section>
@@ -296,43 +312,61 @@ export default function Ticket() {
             <summary>Detalles criptográficos</summary>
             <div className="fold__body">
               <dl className="kv">
-                <dt>Boleto (jti)</dt>
-                <dd className="mono">{ticket.ticket_id}</dd>
-                <dt>Algoritmo</dt>
-                <dd>
-                  {decoded?.header?.alg}, tipo {decoded?.header?.typ}
-                </dd>
-                <dt>kid del emisor</dt>
-                <dd className="mono">{ellipsize(decoded?.header?.kid, 16, 8)}</dd>
-                <dt>payload_hash</dt>
-                <dd className="mono">{verification?.payloadHash || '…'}</dd>
-                <dt>Emisor</dt>
-                <dd className="mono">{decoded?.payload?.iss}</dd>
-                <dt>Audiencia</dt>
-                <dd className="mono">{decoded?.payload?.aud}</dd>
-                <dt>Titular (sub)</dt>
-                <dd className="mono">{ellipsize(decoded?.payload?.sub, 16, 8)}</dd>
+                <div>
+                  <dt>Boleto (jti)</dt>
+                  <dd className="mono">{ticket.ticket_id}</dd>
+                </div>
+                <div>
+                  <dt>Algoritmo</dt>
+                  <dd>
+                    {decoded?.header?.alg}, tipo {decoded?.header?.typ}
+                  </dd>
+                </div>
+                <div>
+                  <dt>kid del emisor</dt>
+                  <dd className="mono">{ellipsize(decoded?.header?.kid, 16, 8)}</dd>
+                </div>
+                <div>
+                  <dt>payload_hash</dt>
+                  <dd className="mono">{verification?.payloadHash || '…'}</dd>
+                </div>
+                <div>
+                  <dt>Emisor</dt>
+                  <dd className="mono">{decoded?.payload?.iss}</dd>
+                </div>
+                <div>
+                  <dt>Audiencia</dt>
+                  <dd className="mono">{decoded?.payload?.aud}</dd>
+                </div>
+                <div>
+                  <dt>Titular (sub)</dt>
+                  <dd className="mono">{ellipsize(decoded?.payload?.sub, 16, 8)}</dd>
+                </div>
                 {session && (
-                  <>
+                  <div>
                     <dt>Sesión del QR</dt>
                     <dd>
                       <span className="mono">{session.session_id}</span>, vence a las {formatTime(Number(session.exp) * 1000)}
                     </dd>
-                  </>
+                  </div>
                 )}
                 {qr && (
                   <>
-                    <dt>Ventana w</dt>
-                    <dd className="mono">{qr.w}</dd>
-                    <dt>MAC (HMAC-SHA256)</dt>
-                    <dd className="mono">{qr.mac}</dd>
+                    <div>
+                      <dt>Ventana w</dt>
+                      <dd className="mono">{qr.w}</dd>
+                    </div>
+                    <div>
+                      <dt>MAC (HMAC-SHA256)</dt>
+                      <dd className="mono">{qr.mac}</dd>
+                    </div>
                   </>
                 )}
                 {clockOffsetMs() !== 0 && (
-                  <>
+                  <div>
                     <dt>Ajuste de reloj</dt>
                     <dd>{(clockOffsetMs() / 1000).toFixed(1)} s respecto al servidor</dd>
-                  </>
+                  </div>
                 )}
               </dl>
             </div>

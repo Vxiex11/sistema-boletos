@@ -35,7 +35,7 @@ function NuevoUsuario({ onClose, onCreated }) {
   return (
     <Modal onClose={onClose} labelledBy="nu-title">
       <form className="form" onSubmit={submit}>
-        <h2 id="nu-title">Nuevo usuario</h2>
+        <h2 id="nu-title" className="modal__head">Nuevo usuario</h2>
         <div className="field">
           <label htmlFor="nu-nombre">Nombre</label>
           <input id="nu-nombre" className="input" value={f.nombre} onChange={set('nombre')} />
@@ -109,7 +109,7 @@ export default function Usuarios() {
     <div className="stack">
       <div className="admin-bar">
         <input className="input admin-search" placeholder="Buscar por nombre, correo o rol" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar usuarios" />
-        <Button variant="primary" onClick={() => setCreating(true)}>
+        <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
           <Icon name="plus" /> Nuevo usuario
         </Button>
       </div>

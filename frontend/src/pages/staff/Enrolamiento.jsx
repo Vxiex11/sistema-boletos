@@ -71,8 +71,11 @@ export default function Enrolamiento({ onEnrolled }) {
   return (
     <main className="page page--narrow enroll-page">
       <section className="enroll">
-        <div className="stack stack--sm">
-          <h1 className="page-title">Enrola este dispositivo</h1>
+        <div className="enroll__intro">
+          <span className="enroll__icon" aria-hidden="true">
+            <Icon name="device" />
+          </span>
+          <h1>Enrola este dispositivo</h1>
           <p className="muted">
             Antes de validar boletos, este navegador necesita su propio certificado. Pide a la administración un código de enrolamiento: vale 10 minutos y sirve una sola vez.
           </p>

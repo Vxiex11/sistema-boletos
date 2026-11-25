@@ -13,7 +13,7 @@ import { parseQrContent } from '../../crypto/qr.js';
 import { deleteDevice, loadDevice } from '../../crypto/storage.js';
 import { Icon } from '../../components/Icons.jsx';
 import { useToast } from '../../components/Toast.jsx';
-import { Button, Estado, Notice, StateBlock } from '../../components/ui.jsx';
+import { Button, Notice, StateBlock } from '../../components/ui.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { formatShortDate, formatTime, zoneLabel } from '../../lib/format.js';
 import Enrolamiento from './Enrolamiento.jsx';
@@ -22,11 +22,29 @@ const VERDICT_MS = 3000;
 const EVENT_KEY = 'boletos.scanner.evento';
 
 const VERDICTS = {
-  Válido: { tone: 'ok', mark: 'ok', icon: 'check', title: 'Válido', sub: 'Adelante. Es su primer ingreso.' },
-  Replay: { tone: 'replay', mark: 'warn', icon: 'refresh', title: 'Replay', sub: 'Es una copia vieja del código. Pide que abran el boleto en su teléfono y vuelve a escanear.' },
-  Falso: { tone: 'fake', mark: 'bad', icon: 'x', title: 'Falso', sub: 'La firma o el sello no son válidos. No permitas la entrada.' },
-  'Ya ingresó': { tone: 'dup', mark: 'bad', icon: 'ticket', title: 'Ya ingresó', sub: 'Este boleto ya se usó para entrar. No permitas un segundo ingreso.' },
+  Válido: { tone: 'ok', mark: 'ok', symbol: 'check', title: 'Válido', sub: 'Adelante. Es su primer ingreso.' },
+  Replay: { tone: 'replay', mark: 'warn', symbol: 'exclamation', title: 'Replay', sub: 'Es una copia vieja del código. Pide que abran el boleto en su teléfono y vuelve a escanear.' },
+  Falso: { tone: 'fake', mark: 'bad', symbol: 'xmark', title: 'Falso', sub: 'La firma o el sello no son válidos. No permitas la entrada.' },
+  'Ya ingresó': { tone: 'dup', mark: 'bad', symbol: 'nosign', title: 'Ya ingresó', sub: 'Este boleto ya se usó para entrar. No permitas un segundo ingreso.' },
 };
+
+/** Símbolos del veredicto: círculo con palomita, signo de admiración, equis o "prohibido" (dibujados en SVG). */
+function VerdictSymbol({ kind, className = '' }) {
+  return (
+    <svg viewBox="0 0 120 120" className={`vsym vsym--${kind} ${className}`} aria-hidden="true">
+      <circle className="vsym__ring" cx="60" cy="60" r="52" />
+      {kind === 'check' && <path className="vsym__mark" d="M36 62l16 16 33-35" />}
+      {kind === 'xmark' && <path className="vsym__mark" d="M41 41l38 38M79 41 41 79" />}
+      {kind === 'exclamation' && (
+        <>
+          <path className="vsym__mark" d="M60 32v34" />
+          <circle className="vsym__dot" cx="60" cy="84" r="5" />
+        </>
+      )}
+      {kind === 'nosign' && <path className="vsym__mark" d="M23.2 23.2l73.6 73.6" />}
+    </svg>
+  );
+}
 
 function normalizeVerdict(v) {
   const s = String(v || '').toLowerCase();
@@ -79,9 +97,7 @@ function VerdictOverlay({ result, onClose }) {
   return (
     <div className={`verdict verdict--${v.tone}`} role="alertdialog" aria-live="assertive" aria-label={`Veredicto: ${v.title}`} onClick={onClose}>
       <div className="verdict__inner">
-        <span className="verdict__icon" aria-hidden="true">
-          <Icon name={v.icon} />
-        </span>
+        <VerdictSymbol kind={v.symbol} className="verdict__symbol" />
         <h2 className="verdict__title">{v.title}</h2>
         <p className="verdict__sub">{v.sub}</p>
         {result.motivo && <p className="verdict__motivo">{result.motivo}</p>}
@@ -91,7 +107,7 @@ function VerdictOverlay({ result, onClose }) {
             <dl className="verdict__facts">
               <div>
                 <dt>Zona</dt>
-                <dd className="verdict__zone">{zoneLabel(b.zona)}</dd>
+                <dd>{zoneLabel(b.zona)}</dd>
               </div>
               <div>
                 <dt>Fila</dt>
@@ -334,11 +350,12 @@ function Scanner({ device, onForget }) {
   const parsed = parseQrContent(manualText);
 
   return (
-    <main className="page scanner-page">
+    <main className="page page--wide scanner-page">
       <header className="page-head scanner-head">
-        <div>
-          <h1 className="page-title">Control de acceso</h1>
+        <div className="page-head__text">
+          <h1>Control de acceso</h1>
           <p className="scanner-device">
+            <Icon name="shield" />
             {device.device_name}, certificado activo
           </p>
         </div>
@@ -390,7 +407,7 @@ function Scanner({ device, onForget }) {
             <div className="viewfinder__idle">
               {camState === 'starting' ? (
                 <>
-                  <span className="spinner" /> <p>Abriendo la cámara…</p>
+                  <span className="spinner spinner--lg" /> <p>Abriendo la cámara…</p>
                 </>
               ) : camState === 'denied' ? (
                 <p>El navegador bloqueó la cámara. Permite el acceso en la configuración del sitio o usa el lector externo.</p>
@@ -400,7 +417,7 @@ function Scanner({ device, onForget }) {
                 <p>No se pudo abrir la cámara{errorMsg ? `: ${errorMsg}` : ''}. Usa el lector externo o pega el código.</p>
               ) : (
                 <>
-                  <Icon name="camera" />
+                  <Icon name="scan" className="viewfinder__icon" />
                   <p>Apunta la cámara al QR del boleto. Cada lectura se valida sola.</p>
                 </>
               )}
@@ -417,7 +434,7 @@ function Scanner({ device, onForget }) {
             </div>
           )}
           {camState === 'running' && (
-            <button className="viewfinder__stop btn btn--sm" onClick={() => setCamera(false)}>
+            <button className="viewfinder__stop" onClick={() => setCamera(false)}>
               Apagar cámara
             </button>
           )}
@@ -425,9 +442,13 @@ function Scanner({ device, onForget }) {
 
         <div className="scanner-side">
           <section className={`reader ${readerFocused ? 'is-ready' : ''}`}>
-            <label htmlFor="lector" className="reader__label">
-              Lector externo
-            </label>
+            <div className="reader__head">
+              <Icon name="keyboard" />
+              <label htmlFor="lector" className="reader__label">
+                Lector externo
+              </label>
+              <span className="reader__status">{readerFocused ? 'Listo' : 'En espera'}</span>
+            </div>
             <input
               id="lector"
               ref={readerRef}
@@ -449,7 +470,7 @@ function Scanner({ device, onForget }) {
               }}
             />
             <p id="lector-hint" className="reader__hint">
-              {readerFocused ? 'Listo para leer. Escanea con un lector USB o Bluetooth; cada lectura se valida al instante.' : camera ? 'La cámara está activa. Toca aquí para usar un lector USB o Bluetooth.' : 'Toca aquí para usar un lector USB o Bluetooth.'}
+              {readerFocused ? 'Escanea con un lector USB o Bluetooth; cada lectura se valida al instante.' : camera ? 'La cámara está activa. Toca aquí para usar un lector USB o Bluetooth.' : 'Toca aquí para usar un lector USB o Bluetooth.'}
             </p>
           </section>
 
@@ -461,16 +482,19 @@ function Scanner({ device, onForget }) {
               {history.length > 0 && <span className="muted num">{history.length}</span>}
             </div>
             {history.length === 0 ? (
-              <p className="muted">Aquí aparecerá cada boleto que valides en esta sesión.</p>
+              <p className="reads__empty">Aquí aparecerá cada boleto que valides en esta sesión.</p>
             ) : (
               <ol className="reads__list">
                 {history.map((h) => (
-                  <li key={h.at}>
-                    <Estado tone={VERDICTS[h.veredicto].mark}>{h.veredicto}</Estado>
-                    <span className="reads__seat" title={h.motivo}>
-                      {h.boleto ? `${zoneLabel(h.boleto.zona)}, ${h.boleto.fila}-${h.boleto.numero}` : h.motivo}
+                  <li key={h.at} className={`reads__item reads__item--${VERDICTS[h.veredicto].tone}`}>
+                    <VerdictSymbol kind={VERDICTS[h.veredicto].symbol} className="reads__sym" />
+                    <span className="reads__main">
+                      <strong>{h.veredicto}</strong>
+                      <span className="reads__seat" title={h.motivo}>
+                        {h.boleto ? `${zoneLabel(h.boleto.zona)}, ${h.boleto.fila}-${h.boleto.numero}` : h.motivo}
+                      </span>
                     </span>
-                    <span className="num muted">{formatTime(h.at)}</span>
+                    <span className="num reads__time">{formatTime(h.at)}</span>
                   </li>
                 ))}
               </ol>
@@ -510,14 +534,14 @@ function Scanner({ device, onForget }) {
 
           <section className="device-line">
             <p>
-              Dispositivo <strong>{device.device_name}</strong>, serie <span className="mono">{ellipsize(String(device.serial || ''), 10, 4)}</span>
+              <strong>{device.device_name}</strong>, serie <span className="mono">{ellipsize(String(device.serial || ''), 10, 4)}</span>
             </p>
             <p className="muted">Cada validación va firmada con la llave ECDSA de este dispositivo, que no se puede exportar, y con su certificado X.509.</p>
-            <div className="row">
-              <Button size="sm" onClick={testDevice}>
+            <div className="device-line__actions">
+              <Button size="sm" variant="tinted" onClick={testDevice}>
                 Probar firma
               </Button>
-              <button type="button" className="link-btn link-btn--quiet" onClick={forget}>
+              <button type="button" className="link-btn link-btn--danger" onClick={forget}>
                 Olvidar dispositivo
               </button>
             </div>

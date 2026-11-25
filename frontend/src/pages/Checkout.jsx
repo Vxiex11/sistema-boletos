@@ -30,6 +30,7 @@ function ProtectionSteps({ crypto, phase }) {
   const steps = [
     {
       key: 'ecdh',
+      icon: 'key',
       algo: 'ECDH P-256',
       title: 'Acuerdo de llaves',
       text: 'Tu navegador y el servidor calculan el mismo secreto sin enviarlo nunca por la red.',
@@ -40,6 +41,7 @@ function ProtectionSteps({ crypto, phase }) {
     },
     {
       key: 'hkdf',
+      icon: 'branch',
       algo: 'HKDF-SHA256',
       title: 'Derivación de la llave',
       text: 'Ese secreto se convierte en una llave AES de 256 bits que solo sirve para esta orden.',
@@ -50,6 +52,7 @@ function ProtectionSteps({ crypto, phase }) {
     },
     {
       key: 'gcm',
+      icon: 'lock',
       algo: 'AES-256-GCM',
       title: 'Cifrado autenticado',
       text: 'La orden viaja cifrada. Los datos asociados (AAD) la atan a este acuerdo y a tu usuario.',
@@ -73,15 +76,15 @@ function ProtectionSteps({ crypto, phase }) {
         <ol className="protect__steps">
           {steps.map((s, i) => (
             <li key={s.key} className={i <= doneIdx ? 'is-done' : ''}>
-              <span className="protect__num" aria-hidden="true">
-                {i + 1}
+              <span className="protect__icon" aria-hidden="true">
+                <Icon name={i <= doneIdx ? 'check' : s.icon} />
               </span>
               <div className="protect__body">
                 <p className="protect__title">
                   <strong>{s.title}</strong> <span className="muted">con {s.algo}</span>
-                  {i <= doneIdx && <span className="estado estado--ok protect__done">Hecho</span>}
+                  {i <= doneIdx && <span className="visually-hidden">, hecho</span>}
                 </p>
-                <p className="muted">{s.text}</p>
+                <p className="protect__text">{s.text}</p>
                 {s.rows && (
                   <dl className="protect__kv">
                     {s.rows.map(([k, v]) => (
@@ -119,17 +122,22 @@ function SandboxForm({ total, onPay, busy }) {
         if (valid) onPay(digits);
       }}
     >
-      <Notice kind="warn" icon="info">
-        <strong>Modo de prueba (sandbox).</strong> No se cobra nada: el servidor imita a Stripe y envía el mismo aviso firmado que en un pago real.
-      </Notice>
       <fieldset className="test-cards">
-        <legend className="field__label">Tarjetas de prueba</legend>
-        {TEST_CARDS.map((c) => (
-          <button type="button" key={c.number} className={`test-card ${digits === c.number ? 'is-active' : ''}`} aria-pressed={digits === c.number} onClick={() => setDigits(c.number)}>
-            <span className="mono">{groupCard(c.number)}</span>
-            <span className={`estado estado--${c.tone}`}>{c.label}</span>
-          </button>
-        ))}
+        <legend className="test-cards__legend">
+          <strong>Tarjetas de prueba</strong>
+          <span>Modo de prueba: no se cobra nada. El servidor imita a Stripe y envía el mismo aviso firmado que en un pago real.</span>
+        </legend>
+        <div className="test-cards__list">
+          {TEST_CARDS.map((c) => (
+            <button type="button" key={c.number} className={`test-card ${digits === c.number ? 'is-active' : ''}`} aria-pressed={digits === c.number} onClick={() => setDigits(c.number)}>
+              <span className="test-card__radio" aria-hidden="true" />
+              <span className="test-card__body">
+                <span className="test-card__num mono">{groupCard(c.number)}</span>
+                <span className={`estado estado--${c.tone}`}>{c.label}</span>
+              </span>
+            </button>
+          ))}
+        </div>
       </fieldset>
       <div className="field">
         <label htmlFor="cc">Número de tarjeta</label>
@@ -201,13 +209,13 @@ function StripeForm({ intent, total, onConfirmed }) {
           appearance: {
             theme: 'stripe',
             variables: {
-              colorPrimary: '#74203F',
+              colorPrimary: '#0071E3',
               colorBackground: '#FFFFFF',
-              colorText: '#1F1418',
-              colorTextSecondary: '#6B5A60',
-              colorDanger: '#B3261E',
-              borderRadius: '4px',
-              fontFamily: 'system-ui, sans-serif',
+              colorText: '#1D1D1F',
+              colorTextSecondary: '#6E6E73',
+              colorDanger: '#D70015',
+              borderRadius: '12px',
+              fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif',
             },
           },
         });
@@ -405,45 +413,34 @@ export default function Checkout() {
 
   return (
     <main className="page checkout">
-      <header className="page-head">
-        <div>
-          <h1 className="page-title">Pagar tus boletos</h1>
+      <header className="page-head checkout__head">
+        <div className="page-head__text">
+          <h1>Pagar tus boletos</h1>
+          {showTimer && (
+            <p className={`lock-timer ${secondsLeft < 60 ? 'is-low' : ''}`} aria-label={`Tus asientos siguen apartados ${formatCountdown(secondsLeft)}`}>
+              Tus asientos siguen apartados <Digits value={formatCountdown(secondsLeft)} />
+            </p>
+          )}
         </div>
-        {showTimer && (
-          <p className={`lock-timer ${secondsLeft < 60 ? 'is-low' : ''}`} aria-label={`Tus asientos siguen apartados ${formatCountdown(secondsLeft)}`}>
-            <span>Tus asientos siguen apartados</span>
-            <Digits value={formatCountdown(secondsLeft)} />
-          </p>
-        )}
       </header>
 
       <div className="checkout__grid">
         <div className="checkout__left">
-          {/* Comprobante */}
-          <section className="receipt" aria-labelledby="receipt-title">
-            <div className="receipt__head">
-              <h2 id="receipt-title" className="receipt__title">
-                Comprobante
+          {/* Resumen, al estilo de una hoja de pago */}
+          <section className="summary" aria-labelledby="summary-title">
+            <div className="summary__event">
+              <h2 id="summary-title" className="summary__name">
+                {evento?.nombre}
               </h2>
-              {order?.orden_id && (
-                <p className="receipt__folio">
-                  Orden <span className="mono">{folio(order.orden_id)}</span>
-                </p>
-              )}
-            </div>
-            <div className="receipt__event">
-              <p className="receipt__name">{evento?.nombre}</p>
               <p>{formatWhen(evento?.fecha, evento?.hora_inicio, evento?.hora_fin)}</p>
               <p className="muted">Auditorio de ESCOM-IPN</p>
             </div>
-            <table className="receipt__items">
+            <table className="summary__items">
               <caption className="visually-hidden">Asientos de tu orden</caption>
-              <thead>
+              <thead className="visually-hidden">
                 <tr>
                   <th scope="col">Asiento</th>
-                  <th scope="col" className="num-cell">
-                    Precio
-                  </th>
+                  <th scope="col">Precio</th>
                 </tr>
               </thead>
               <tbody>
@@ -456,16 +453,19 @@ export default function Checkout() {
                   </tr>
                 ))}
               </tbody>
-              <tfoot>
-                <tr>
-                  <th scope="row">
-                    Total
-                    <span className="receipt__by">{order ? 'Calculado por el servidor' : 'Según tu apartado; el servidor lo confirma al crear la orden'}</span>
-                  </th>
-                  <td className="num-cell receipt__total">{formatMoney(total)}</td>
-                </tr>
-              </tfoot>
             </table>
+            <div className="summary__total">
+              <p className="summary__total-label">
+                Total
+                <span className="summary__by">{order ? 'Calculado por el servidor' : 'Según tu apartado; el servidor lo confirma al crear la orden'}</span>
+              </p>
+              <p className="summary__amount num">{formatMoney(total)}</p>
+            </div>
+            {order?.orden_id && (
+              <p className="summary__folio">
+                Orden <span className="mono">{folio(order.orden_id)}</span>
+              </p>
+            )}
             {order && lock?.total_centavos != null && order.total_centavos !== lock.total_centavos && (
               <Notice kind="warn">El servidor recalculó el total con las tarifas vigentes: {formatMoney(order.total_centavos)}.</Notice>
             )}
@@ -520,9 +520,7 @@ export default function Checkout() {
             </div>
           ) : phase === 'done' ? (
             <div className="pay__result pay__result--ok">
-              <span className="pay__mark">
-                <Icon name="check" />
-              </span>
+              <ResultMark ok />
               <h2 id="pay-title" className="pay__title">
                 Pago confirmado
               </h2>
@@ -535,14 +533,12 @@ export default function Checkout() {
             </div>
           ) : (
             <div className="pay__result pay__result--fail">
-              <span className="pay__mark">
-                <Icon name="x" />
-              </span>
+              <ResultMark />
               <h2 id="pay-title" className="pay__title">
                 Pago rechazado
               </h2>
               <p className="muted">El banco rechazó el cargo y liberamos tus asientos. Elígelos de nuevo y prueba con otra tarjeta.</p>
-              <Link className="btn" to={evento?.id ? `/eventos/${evento.id}` : '/'}>
+              <Link className="btn btn--tinted" to={evento?.id ? `/eventos/${evento.id}` : '/'}>
                 Volver al mapa
               </Link>
             </div>
@@ -551,5 +547,15 @@ export default function Checkout() {
         </section>
       </div>
     </main>
+  );
+}
+
+/** Marca de resultado: círculo con palomita que se dibuja (o una equis). */
+function ResultMark({ ok }) {
+  return (
+    <svg className={`result-mark ${ok ? 'result-mark--ok' : 'result-mark--bad'}`} viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="30" />
+      {ok ? <path d="M19 33.5l8.5 8.5L45.5 23" /> : <path d="M22 22l20 20M42 22 22 42" />}
+    </svg>
   );
 }

@@ -1,124 +1,456 @@
-/* ---------- Boletos de papel: mostrador papel-2, boletos con muescas ---------- */
+/* ---------- Pase al estilo Apple Wallet (boleto de evento) ---------- */
 
-.app:has(.wallet),
-.app:has(.ticket-page) {
-  background: var(--papel-2);
+.pass {
+  --notch: 13px;
+  --pass-pad: 20px;
+  --label: rgba(255, 255, 255, 0.9);
+  position: relative;
+  isolation: isolate;
+  display: block;
+  padding: var(--pass-pad);
+  border-radius: var(--r-pass);
+  color: #ffffff;
+  text-decoration: none;
+  overflow: hidden;
+  background:
+    radial-gradient(58% 38% at 100% 46%, rgba(100, 210, 255, 0.3), transparent 72%),
+    radial-gradient(62% 44% at 0% 100%, rgba(191, 90, 242, 0.42), transparent 72%),
+    radial-gradient(48% 30% at 8% 0%, rgba(100, 210, 255, 0.16), transparent 70%),
+    linear-gradient(158deg, #0a5fd8 0%, #3c3dd2 46%, #5b34c4 78%, #6a2fbd 100%);
+  /* Muesca semicircular arriba al centro, como los boletos de evento de Wallet */
+  -webkit-mask: radial-gradient(circle at 50% 0, transparent var(--notch), #000 calc(var(--notch) + 0.5px));
+  mask: radial-gradient(circle at 50% 0, transparent var(--notch), #000 calc(var(--notch) + 0.5px));
 }
 
-/* Muescas: cada esquina se recorta con un círculo de radio --tl/--tr/--bl/--br */
-.notched,
-.stub__body,
-.stub__talon,
-.ticket__body,
-.ticket__talon {
-  --tl: 0px;
-  --tr: 0px;
-  --bl: 0px;
-  --br: 0px;
-  -webkit-mask:
-    radial-gradient(circle at 0 0, transparent var(--tl), #000 calc(var(--tl) + 0.5px)) 0 0 / 51% 51% no-repeat,
-    radial-gradient(circle at 100% 0, transparent var(--tr), #000 calc(var(--tr) + 0.5px)) 100% 0 / 51% 51% no-repeat,
-    radial-gradient(circle at 0 100%, transparent var(--bl), #000 calc(var(--bl) + 0.5px)) 0 100% / 51% 51% no-repeat,
-    radial-gradient(circle at 100% 100%, transparent var(--br), #000 calc(var(--br) + 0.5px)) 100% 100% / 51% 51% no-repeat;
-  mask:
-    radial-gradient(circle at 0 0, transparent var(--tl), #000 calc(var(--tl) + 0.5px)) 0 0 / 51% 51% no-repeat,
-    radial-gradient(circle at 100% 0, transparent var(--tr), #000 calc(var(--tr) + 0.5px)) 100% 0 / 51% 51% no-repeat,
-    radial-gradient(circle at 0 100%, transparent var(--bl), #000 calc(var(--bl) + 0.5px)) 0 100% / 51% 51% no-repeat,
-    radial-gradient(circle at 100% 100%, transparent var(--br), #000 calc(var(--br) + 0.5px)) 100% 100% / 51% 51% no-repeat;
+.pass--tone-1 {
+  background:
+    radial-gradient(58% 40% at 100% 50%, rgba(191, 90, 242, 0.34), transparent 72%),
+    radial-gradient(60% 44% at 0% 100%, rgba(100, 210, 255, 0.26), transparent 72%),
+    linear-gradient(158deg, #3a35cf 0%, #5a33c6 52%, #7330bb 100%);
 }
 
-/* ---------- Sello "Firma verificada": tinta oro, ligeramente girado ---------- */
+.pass--tone-2 {
+  background:
+    radial-gradient(60% 42% at 100% 40%, rgba(100, 210, 255, 0.28), transparent 72%),
+    radial-gradient(60% 44% at 0% 100%, rgba(94, 92, 230, 0.5), transparent 72%),
+    linear-gradient(158deg, #0a58c4 0%, #0d5fc0 40%, #2f44c8 100%);
+}
 
-.stamp {
-  display: inline-grid;
-  justify-items: center;
-  gap: 2px;
-  padding: 7px 12px 6px;
-  border: 2px solid var(--oro);
-  outline: 1px solid var(--oro);
-  outline-offset: 2px;
-  border-radius: 3px;
-  color: var(--oro);
-  rotate: -5deg;
-  line-height: 1;
+.pass--inactive,
+.pass--inactive.pass--tone-1,
+.pass--inactive.pass--tone-2 {
+  background: linear-gradient(158deg, #5a5a5e 0%, #3a3a3c 100%);
+}
+
+.pass > *:not(.pass__sheen) {
+  position: relative;
+  z-index: 1;
+}
+
+.pass:hover {
+  text-decoration: none;
+}
+
+.pass:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -5px;
+}
+
+/* Barrido de luz holográfica sobre el pase (RF-25, junto con .qr-sweep) */
+.pass__sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    108deg,
+    transparent 36%,
+    rgba(255, 255, 255, 0.1) 44%,
+    rgba(100, 210, 255, 0.15) 49%,
+    rgba(191, 90, 242, 0.14) 54%,
+    transparent 62%
+  );
+  background-size: 300% 100%;
+  mix-blend-mode: screen;
+  animation: holo-sweep 3.6s var(--ease) infinite;
+}
+
+@keyframes holo-sweep {
+  0% {
+    background-position: 100% 0;
+  }
+  74%,
+  100% {
+    background-position: 0% 0;
+  }
+}
+
+.pass__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pass__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding-top: 4px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Campos al estilo Wallet: rótulo pequeño en versalitas (solo aquí) y valor */
+.pass__fields {
+  display: flex;
+  gap: 12px 20px;
+  margin: 0;
+}
+
+.pass-field {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  margin: 0;
+}
+
+.pass-field--grow {
+  flex: 1;
+}
+
+.pass-field--end {
+  text-align: right;
+  flex: none;
+}
+
+.pass-field__label {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--label);
+}
+
+.pass-field__value {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.25;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.stamp__main {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 1.35rem;
-  /* brillo de hoja metálica */
-  background: linear-gradient(100deg, #b98a2e 20%, #e2c27f 48%, #b98a2e 72%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.stamp__sub {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #e2c27f; /* oro aclarado: legible en tamaño pequeño sobre el telón */
-}
-
-.stamp--sm {
-  padding: 5px 9px 4px;
-}
-
-.stamp--sm .stamp__main {
-  font-size: 1.2rem;
-}
-
-.stamp--sm .stamp__sub {
-  display: none;
-}
-
-.stamp--pending {
+/* Sello de firma: una línea con el símbolo de verificación */
+.seal {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  rotate: none;
-  border: 0;
-  outline: 0;
-  padding: 0;
-  font-size: 0.88rem;
-  color: inherit;
-  opacity: 0.85;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.004em;
+  white-space: nowrap;
 }
 
-.stamp--pending .spinner {
-  border-color: currentColor;
-  border-top-color: transparent;
+.seal svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
 }
 
-.stamp--warn {
-  rotate: none;
-  border: 0;
-  outline: 0;
-  padding: 0;
-  color: inherit;
-  font-size: 0.88rem;
+.seal__alg {
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.seal--pending {
+  opacity: 0.86;
+}
+
+.seal--muted {
+  opacity: 0.86;
+}
+
+/* ---------- Pase completo (detalle del boleto) ---------- */
+
+.pass--ticket {
+  --notch: 16px;
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+.pass__event {
+  margin: 22px 0 18px;
+  font-size: 28px;
+  line-height: 1.12;
   font-weight: 700;
+  letter-spacing: -0.024em;
+  color: #ffffff;
 }
 
-.stamp--bad {
-  border-color: #ff8a80;
-  outline-color: #ff8a80;
+.pass__fields--seat .pass-field__value {
+  font-size: 24px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
-.stamp--bad .stamp__main {
-  background: none;
-  color: #ffb4ab;
+.pass__fields + .pass__fields {
+  margin-top: 14px;
 }
 
-/* ---------- Lista de talones (wallet) ---------- */
+.pass__seal {
+  margin-top: 18px;
+}
+
+/* El cuadro blanco del código: QR negro puro, zona de silencio, contador y barra */
+.pass__code {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 14px 14px 12px;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #1d1d1f;
+}
+
+.pass__code .notice {
+  background: #f5f5f7;
+  color: #1d1d1f;
+}
+
+/* Caja cuadrada que ocupa el ancho; dentro, .qr-shield se ajusta exacto al canvas (módulos de N píxeles enteros) */
+.qr-box {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.qr-shield {
+  position: relative;
+  max-width: 100%;
+  line-height: 0;
+  background: #ffffff;
+}
+
+.qr-shield canvas {
+  display: block;
+  max-width: 100%;
+  image-rendering: pixelated;
+}
+
+.qr-shield.is-flipping canvas {
+  animation: qr-swap 0.4s var(--ease);
+}
+
+@keyframes qr-swap {
+  from {
+    opacity: 0.5;
+  }
+}
+
+/* RF-25: barrido holográfico sobre el cuadro del código. Con multiply y tintes muy claros, el blanco solo se
+   tiñe en claro y los módulos negros siguen negros: el QR se lee, pero una captura queda congelada. */
+.qr-sweep {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(
+    108deg,
+    transparent 36%,
+    rgba(100, 210, 255, 0.3) 44%,
+    rgba(94, 92, 230, 0.2) 49%,
+    rgba(191, 90, 242, 0.26) 54%,
+    transparent 62%
+  );
+  background-size: 300% 100%;
+  mix-blend-mode: multiply;
+  animation: holo-sweep 3.6s var(--ease) infinite;
+}
+
+.qr-placeholder {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  background: #f5f5f7;
+}
+
+.qr-timer {
+  display: grid;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.qr-timer__bar {
+  height: 3px;
+  border-radius: 3px;
+  background: #e8e8ed;
+  overflow: hidden;
+}
+
+.qr-timer__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #0071e3;
+  transform-origin: left;
+}
+
+.qr-timer__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 13px;
+  letter-spacing: -0.004em;
+}
+
+.qr-timer__text {
+  font-weight: 500;
+}
+
+.qr-timer__clock {
+  color: #6e6e73;
+}
+
+.qr-timer.is-low .qr-timer__text .digits {
+  color: #d70015;
+}
+
+/* Ya usado: el cuadro blanco muestra el estado en lugar del código */
+.pass__void {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  aspect-ratio: 1;
+  padding: 24px;
+  text-align: center;
+  border-radius: 8px;
+  background: #f5f5f7;
+}
+
+.pass__void-mark {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 6px;
+  fill: none;
+  stroke: #6e6e73;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pass__void-title {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+}
+
+.pass__void-text {
+  max-width: 26ch;
+  font-size: 14px;
+  color: #6e6e73;
+}
+
+.pass__holder {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--label);
+}
+
+.pass__holder-name {
+  font-weight: 500;
+  color: #ffffff;
+}
+
+.pass__holder .mono {
+  font-size: 12px;
+}
+
+/* ---------- Página del boleto ---------- */
+
+.ticket-page {
+  padding-top: 16px;
+}
+
+.ticket-layout {
+  display: grid;
+  gap: 32px;
+}
+
+@media (min-width: 900px) {
+  .ticket-page {
+    padding-top: 32px;
+  }
+  .ticket-layout {
+    grid-template-columns: 400px minmax(0, 440px);
+    justify-content: center;
+    align-items: start;
+    gap: 64px;
+  }
+  .ticket-side {
+    padding-top: 12px;
+  }
+}
+
+.ticket-side {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+
+.ticket-side__block {
+  display: grid;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.ticket-side__title {
+  font-size: 24px;
+  line-height: 1.17;
+  letter-spacing: -0.02em;
+}
+
+.ticket-side__block p:not(.muted) {
+  color: var(--text-2);
+}
+
+.pass-placeholder {
+  height: 200px;
+  border-radius: var(--r-pass);
+}
+
+.pass-placeholder--tall {
+  max-width: 400px;
+  height: 640px;
+  margin: 0 auto;
+}
+
+/* ---------- Mis boletos ---------- */
 
 .wallet-sync {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  font-size: 0.92rem;
+  gap: 4px 16px;
+  font-size: 14px;
 }
 
 .wallet__notices:empty {
@@ -129,554 +461,121 @@
   margin-bottom: 24px;
 }
 
-.stub-list {
-  list-style: none;
+.passes {
+  --card-h: 200px;
+  --peek: 80px;
+  display: grid;
   margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 500px), 1fr));
-  gap: 22px 28px;
+  list-style: none;
 }
 
-.stub {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 132px;
-  color: inherit;
-  text-decoration: none;
-  filter: drop-shadow(0 1px 1.5px rgba(31, 20, 24, 0.28));
-}
-
-.stub:hover {
-  text-decoration: none;
-}
-
-.stub:focus-visible {
-  outline-offset: 4px;
-}
-
-.stub__body {
-  --tl: 6px;
-  --bl: 6px;
-  --tr: 11px;
-  --br: 11px;
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  min-width: 0;
-  padding: 18px 20px 18px 22px;
-  background: var(--telon);
-  color: #fff;
-}
-
-.stub__when {
-  font-size: 0.92rem;
-  color: rgba(255, 255, 255, 0.85);
-}
-
-.stub__name {
-  font-size: clamp(1.9rem, 3vw, 2.4rem);
-  line-height: 0.92;
-  overflow-wrap: anywhere;
-}
-
-.stub__zone {
-  font-weight: 700;
-}
-
-.stub__foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-  margin-top: 12px;
-}
-
-.stub__open {
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-decoration-color: rgba(255, 255, 255, 0.55);
-}
-
-.stub:hover .stub__open {
-  text-decoration-color: #fff;
-}
-
-.stub__talon {
-  --tl: 11px;
-  --bl: 11px;
-  --tr: 6px;
-  --br: 6px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-content: center;
-  gap: 4px 6px;
-  padding: 16px 12px 14px 18px;
-  /* perforación: fila de agujeros sobre el borde izquierdo */
-  background:
-    radial-gradient(circle, var(--papel-2) 2.2px, transparent 2.7px) left 1px top 0 / 6px 11px repeat-y,
-    var(--papel);
-  text-align: center;
-}
-
-.stub__seat {
-  display: grid;
-  justify-items: center;
-}
-
-.stub__seat span {
-  font-size: 0.8rem;
-  color: var(--tinta-2);
-}
-
-.stub__seat strong {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 3.2rem;
-  line-height: 0.9;
-}
-
-.stub__folio {
-  grid-column: 1 / -1;
-  margin-top: 6px;
-  font-size: 0.72rem;
-  color: var(--tinta-2);
-}
-
-.stub--used .stub__body {
-  background: #e4dbde;
-  color: var(--tinta);
-}
-
-.stub--used .stub__when {
-  color: var(--tinta-2);
-}
-
-.stub--used .stub__open {
-  text-decoration-color: var(--campo);
-}
-
-.stub--used .stub__seat strong {
-  color: var(--tinta-2);
-}
-
-/* ---------- Boleto con QR dinámico ---------- */
-
-.ticket-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 440px) minmax(0, 520px);
-  gap: clamp(32px, 6vw, 80px);
-  align-items: start;
-}
-
-.ticket {
-  filter: drop-shadow(0 1px 2px rgba(31, 20, 24, 0.3));
-}
-
-.ticket__body {
-  --tl: 8px;
-  --tr: 8px;
-  --bl: 15px;
-  --br: 15px;
+.passes__item {
   position: relative;
-  display: grid;
-  gap: 4px;
-  padding: 20px 24px 26px;
-  background: var(--telon);
-  color: #fff;
 }
 
-.ticket__top {
+.pass-card {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 14px;
-  font-size: 0.88rem;
-  color: rgba(255, 255, 255, 0.8);
+  flex-direction: column;
+  height: var(--card-h);
+  padding: 18px 20px;
+  transition: transform 0.35s var(--spring);
 }
 
-.ticket__brand {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 1.25rem;
-  color: #fff;
+.pass-card:active {
+  transform: scale(0.985);
 }
 
-.ticket__folio .mono {
-  color: #fff;
-  font-size: 0.88rem;
-}
-
-.ticket__event {
-  font-size: clamp(2.75rem, 11vw, 3.75rem);
-  line-height: 0.88;
-  overflow-wrap: anywhere;
-}
-
-.ticket__when {
-  margin-top: 8px;
-  font-weight: 700;
-  font-size: 1.05rem;
-}
-
-.ticket__venue {
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 0.95rem;
-}
-
-.ticket__seat {
-  display: grid;
-  grid-template-columns: auto auto 1fr;
-  gap: 2px 28px;
-  margin: 18px 0 0;
-}
-
-.ticket__seat div {
-  display: grid;
-  min-width: 0;
-}
-
-.ticket__seat .ticket__zone {
-  grid-column: 1 / -1;
-  margin-bottom: 8px;
-}
-
-.ticket__seat dt {
-  font-size: 0.85rem;
-  color: rgba(255, 255, 255, 0.78);
-}
-
-.ticket__seat dd {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 6.5rem;
-  line-height: 0.85;
-}
-
-.ticket__seat .ticket__zone dd {
-  font-size: 2rem;
-  line-height: 1;
-}
-
-.ticket__stamp {
-  position: absolute;
-  right: 22px;
-  bottom: 30px;
-}
-
-.ticket__talon {
-  --tl: 15px;
-  --tr: 15px;
-  --bl: 8px;
-  --br: 8px;
-  display: grid;
-  justify-items: center;
-  gap: 16px;
-  padding: 26px 24px 20px;
-  background:
-    radial-gradient(circle, var(--papel-2) 2.2px, transparent 2.7px) left 0 top 1px / 11px 6px repeat-x,
-    var(--papel);
-}
-
-.ticket__holder {
-  justify-self: stretch;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--regla);
-  font-size: 0.92rem;
-  color: var(--tinta-2);
-}
-
-.ticket__holder .mono {
-  color: var(--tinta);
-}
-
-.ticket__holder strong {
-  color: var(--tinta);
-}
-
-.ticket--inactive .ticket__body {
-  background: var(--tinta-2);
-}
-
-.qr-shield {
-  position: relative;
-  width: min(100%, 320px);
-  aspect-ratio: 1;
-  background: #fff;
-  overflow: hidden;
-  isolation: isolate;
-}
-
-.qr-shield.is-flipping canvas {
-  animation: qr-swap 0.35s ease-out;
-}
-
-@keyframes qr-swap {
-  from {
-    opacity: 0.35;
-  }
-}
-
-/* RF-25: barrido continuo en tintes de oro y telón. Con `multiply` los módulos oscuros siguen oscuros y
-   el fondo blanco solo se tiñe en claro: el QR se sigue leyendo, pero una captura queda "congelada". */
-.qr-sweep {
-  position: absolute;
-  inset: -20%;
-  z-index: 2;
-  pointer-events: none;
-  background: linear-gradient(
-    100deg,
-    transparent 36%,
-    rgba(185, 138, 46, 0.4) 44%,
-    rgba(116, 32, 63, 0.3) 50%,
-    rgba(185, 138, 46, 0.4) 56%,
-    transparent 64%
-  );
-  background-size: 260% 100%;
-  mix-blend-mode: multiply;
-  animation: sweep 2.8s linear infinite;
-}
-
-@keyframes sweep {
-  from {
-    background-position: 130% 0;
-  }
-  to {
-    background-position: -130% 0;
-  }
-}
-
-.qr-watermark {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.qr-watermark span {
-  font-weight: 700;
-  font-size: 0.75rem;
-  color: rgba(116, 32, 63, 0.1);
-  white-space: nowrap;
-  transform: rotate(-30deg);
-  animation: drift 9s ease-in-out infinite alternate;
-}
-
-@keyframes drift {
-  from {
-    transform: rotate(-30deg) translateX(-30%);
-  }
-  to {
-    transform: rotate(-30deg) translateX(30%);
-  }
-}
-
-.qr-placeholder {
-  width: 100%;
-  height: 100%;
-  background: var(--papel-2);
-}
-
-.qr-shield--void .qr-placeholder {
-  background: repeating-linear-gradient(-45deg, var(--regla) 0 1.5px, var(--papel-2) 1.5px 7px);
-}
-
-.void-stamp {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  translate: -50% -50%;
-  rotate: -10deg;
-  padding: 8px 18px 6px;
-  border: 3px solid var(--falso);
-  outline: 1.5px solid var(--falso);
-  outline-offset: 3px;
-  border-radius: 3px;
-  background: var(--papel);
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 2.6rem;
-  line-height: 1;
-  color: var(--falso);
-  white-space: nowrap;
-}
-
-.qr-timer {
-  width: min(100%, 320px);
-  display: grid;
-  gap: 12px;
-}
-
-.qr-timer__bar {
-  height: 5px;
-  background: var(--regla);
-  overflow: hidden;
-}
-
-.qr-timer__bar span {
-  display: block;
-  height: 100%;
-  background: var(--telon);
-  transform-origin: left center;
-  will-change: transform;
-}
-
-.qr-timer__row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.qr-timer__num {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 3.25rem;
-  line-height: 0.85;
-  color: var(--telon);
-}
-
-.qr-timer__num.is-low {
-  color: var(--oro-tinta);
-}
-
-.qr-timer__text {
+.pass-card__title {
   display: grid;
   gap: 2px;
-  font-weight: 700;
+  min-width: 0;
 }
 
-.qr-timer__meta {
-  font-weight: 400;
-  font-size: 0.85rem;
-  color: var(--tinta-2);
+.pass-card__name {
+  font-size: 19px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.016em;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.qr-timer__meta .mono {
-  font-size: 0.8rem;
+.pass-card__when {
+  font-size: 13px;
+  color: var(--label);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* Columna lateral del boleto */
-.ticket-side {
-  display: grid;
-  gap: 24px;
-  padding-top: 8px;
+.pass-card .pass-field--end .pass-field__value {
+  font-size: 21px;
+  font-weight: 600;
 }
 
-.ticket-side__title {
-  font-size: 2rem;
+.pass-card .pass__fields {
+  margin-top: auto;
 }
 
-.ticket-side p {
-  max-width: 56ch;
+.pass-card .pass__fields .pass-field {
+  flex: 1;
 }
 
-.ticket-side .fold {
-  background: transparent;
+.pass-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
 }
 
-@media (max-width: 900px) {
-  .ticket-layout {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-  }
-  .ticket,
-  .ticket-side {
-    width: 100%;
-    max-width: 440px;
-  }
+.pass-card__open {
+  font-size: 13px;
+  font-weight: 600;
 }
 
-@media (max-width: 520px) {
-  /* En el teléfono el QR debe quedar a la vista sin desplazarse: cuerpo más compacto,
-     zona en la misma línea que fila y asiento, sello arriba a la derecha. */
-  .ticket-page {
-    padding-top: 16px;
+/* Teléfono: pases apilados que se asoman uno sobre otro, como en Wallet. El primero (el próximo boleto activo)
+   queda completo abajo; los demás asoman su franja superior. */
+@media (max-width: 767px) {
+  .passes {
+    display: flex;
+    flex-direction: column-reverse;
   }
-  .ticket-page .back-link {
-    margin-bottom: 12px;
+  .passes__item:not(:first-child) {
+    margin-bottom: calc(var(--peek) - var(--card-h));
   }
-  .ticket__body {
-    padding: 14px 18px 18px;
-    gap: 2px;
-  }
-  .ticket__top {
-    min-height: 46px;
-    margin-bottom: 4px;
-    align-items: flex-start;
-  }
-  .ticket__event {
-    font-size: 2.5rem;
-  }
-  .ticket__when {
-    margin-top: 4px;
-    font-size: 1rem;
-  }
-  .ticket__venue {
-    font-size: 0.88rem;
-  }
-  .ticket__seat {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 0 22px;
-    margin-top: 10px;
-    align-items: end;
-  }
-  .ticket__seat .ticket__zone {
-    grid-column: auto;
-    margin-bottom: 0;
-  }
-  .ticket__seat .ticket__zone dd {
-    font-size: 1.75rem;
-    padding-bottom: 4px;
-  }
-  .ticket__seat dd {
-    font-size: 4.5rem;
-  }
-  .ticket__stamp {
-    top: 12px;
-    right: 14px;
-    bottom: auto;
-  }
-  .ticket__stamp.stamp {
-    padding: 5px 9px 4px;
-  }
-  .ticket__stamp .stamp__main {
-    font-size: 1.2rem;
-  }
-  .ticket__talon {
-    padding: 20px 18px 16px;
-    gap: 12px;
+  .passes__item:not(:last-child) {
+    filter: drop-shadow(0 -3px 10px rgba(0, 0, 40, 0.18));
   }
 }
 
-@media (max-width: 420px) {
-  .stub {
-    grid-template-columns: minmax(0, 1fr) 108px;
+/* Escritorio: cuadrícula */
+@media (min-width: 768px) {
+  .passes {
+    --card-h: 212px;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 24px;
   }
-  .stub__body {
-    padding: 16px 14px 16px 16px;
+  .pass-card__name {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
   }
-  .stub__seat strong {
-    font-size: 2.6rem;
-  }
-  .stub__talon {
-    padding: 14px 8px 12px 14px;
-  }
+}
+
+.passes--loading {
+  gap: 16px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   /* El barrido anticaptura es funcional (RF-25): se conserva, más lento. */
-  .qr-sweep {
-    animation-duration: 6s !important;
+  .qr-sweep,
+  .pass__sheen {
+    animation-duration: 7s !important;
     animation-iteration-count: infinite !important;
   }
 }

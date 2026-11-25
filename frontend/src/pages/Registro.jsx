@@ -6,6 +6,7 @@ import { PASSWORD_RULES } from '../api/auth.js';
 import { errorMessage } from '../api/client.js';
 import { Button, Notice } from '../components/ui.jsx';
 import AuthAside from './AuthAside.jsx';
+import { Glyph } from '../components/Icons.jsx';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -43,12 +44,13 @@ export default function Registro() {
 
   return (
     <main className="page auth-page">
-      <section className="auth-card">
-        <div className="stack stack--sm">
+      <section className="auth">
+        <div className="auth__intro">
+          <Glyph size={44} className="auth__glyph" />
           <h1>Crea tu cuenta</h1>
           <p className="muted">Tus boletos quedan ligados a esta cuenta y se firman a tu nombre.</p>
         </div>
-        <form className="form" onSubmit={onSubmit} noValidate>
+        <form className="form auth__form" onSubmit={onSubmit} noValidate>
           <div className="field">
             <label htmlFor="nombre">Nombre</label>
             <input id="nombre" className="input" autoComplete="name" maxLength={100} value={form.nombre} onChange={set('nombre')} aria-invalid={form.nombre && !nombreOk ? 'true' : undefined} />

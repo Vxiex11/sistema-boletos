@@ -1,11 +1,11 @@
 /**
- * RF-43 Mapa interactivo del auditorio: escenario arriba y filas en arcos concéntricos que miran
- * hacia él. Cada asiento es un <button> (accesible con teclado y lector de pantalla).
+ * RF-43 Mapa interactivo del auditorio: el escenario es un arco de luz arriba y las filas forman arcos
+ * concéntricos que miran hacia él. Cada asiento es un <button> (accesible con teclado y lector de pantalla).
  *
  * Geometría (en "pasos" de asiento, el CSS los multiplica por --pitch): la fila k está a una distancia
  * R del foco del escenario; un asiento desplazado dx del centro sube dx²/2R y gira hacia el foco.
  */
-import { memo, useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useId, useMemo, useRef } from 'react';
 import { formatMoney, zoneLabel } from '../lib/format.js';
 
 const sortFila = (a, b) => a.length - b.length || a.localeCompare(b, 'es');
@@ -75,21 +75,28 @@ const Seat = memo(function Seat({ seat, estado, selected, mine, zonaNombre, prec
   );
 });
 
-/** Escenario: telón con bambalina de festones, piernas laterales y proscenio curvo. */
+/** Escenario: un arco de luz, como el resplandor de una pantalla que cae sobre las filas. */
 function Stage() {
-  const swags = [];
-  for (let x = 640; x > 0; x -= 64) swags.push(`Q${x - 32} 46 ${x - 64} 24`);
+  const uid = useId().replace(/:/g, '');
   return (
-    <div className="stage">
-      <svg viewBox="0 0 640 128" className="stage__art" aria-hidden="true" preserveAspectRatio="xMidYMin meet">
-        <path className="stage__floor" d="M52 20 H588 V92 Q320 132 52 92 Z" />
-        <path className="stage__leg" d="M0 0 H78 C70 38 62 78 84 120 C54 113 26 110 0 114 Z" />
-        <path className="stage__leg" d="M640 0 H562 C570 38 578 78 556 120 C586 113 614 110 640 114 Z" />
-        <path className="stage__valance" d={`M0 0 H640 V24 ${swags.join(' ')} Z`} />
-        <text className="stage__label" x="320" y="88" textAnchor="middle">
-          Escenario
-        </text>
+    <div className="stage" aria-hidden="true">
+      <svg viewBox="0 0 800 120" className="stage__art" preserveAspectRatio="xMidYMin meet">
+        <defs>
+          <linearGradient id={`stage-line-${uid}`} x1="110" x2="690" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#7cb8ff" stopOpacity="0" />
+            <stop offset="0.22" stopColor="#a9d1ff" stopOpacity="0.85" />
+            <stop offset="0.5" stopColor="#ffffff" />
+            <stop offset="0.78" stopColor="#a9d1ff" stopOpacity="0.85" />
+            <stop offset="1" stopColor="#7cb8ff" stopOpacity="0" />
+          </linearGradient>
+          <filter id={`stage-blur-${uid}`} x="-10%" y="-200%" width="120%" height="500%">
+            <feGaussianBlur stdDeviation="9" />
+          </filter>
+        </defs>
+        <path className="stage__glow" d="M110 28 Q400 96 690 28" stroke={`url(#stage-line-${uid})`} filter={`url(#stage-blur-${uid})`} />
+        <path className="stage__line" d="M110 28 Q400 96 690 28" stroke={`url(#stage-line-${uid})`} />
       </svg>
+      <span className="stage__label">Escenario</span>
     </div>
   );
 }
@@ -119,7 +126,7 @@ export default function SeatMap({ zonas, asientos, estados, selected, mine, onTo
     <div className="venue" role="group" aria-label="Mapa de asientos del auditorio">
       <Stage />
       {groups.map(({ zona, rows }, zi) => (
-        <section key={zona.id} className={`zone zone--${zi % 3}`} aria-label={`Zona ${zoneLabel(zona.nombre)}, ${formatMoney(zona.precio_centavos)} por asiento`}>
+        <section key={zona.id} className="zone" aria-label={`Zona ${zoneLabel(zona.nombre)}, ${formatMoney(zona.precio_centavos)} por asiento`}>
           <header className="zone__head">
             <span className="zone__name">{zoneLabel(zona.nombre)}</span>
             <span className="zone__price num">{formatMoney(zona.precio_centavos)}</span>

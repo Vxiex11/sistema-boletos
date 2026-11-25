@@ -9,33 +9,35 @@ import { errorMessage } from '../api/client.js';
 import { getOfflineProfile } from '../api/session.js';
 import { decodeJws } from '../crypto/jws.js';
 import { Icon } from '../components/Icons.jsx';
-import { Button, Estado, Notice, StateBlock } from '../components/ui.jsx';
-import { folio, formatWhen, relativeTime, zoneLabel } from '../lib/format.js';
+import { Button, Notice, StateBlock } from '../components/ui.jsx';
+import { formatWhen, relativeTime, zoneLabel } from '../lib/format.js';
 import { loadCachedTickets, syncTickets, ticketView, verifyTicket } from '../lib/walletSync.js';
 
-/** RF-22: resultado de la verificación ES256 como un sello de tinta (no una pastilla). */
-export function SignatureStamp({ result, className = '' }) {
+/** RF-22: resultado de la verificación ES256 como una línea con sello (no una pastilla ni un sello de tinta). */
+export function SignatureSeal({ result, className = '' }) {
   if (!result) {
     return (
-      <span className={`stamp stamp--pending ${className}`}>
+      <span className={`seal seal--pending ${className}`}>
         <span className="spinner spinner--xs" /> Verificando firma
       </span>
     );
   }
   if (result.error)
     return (
-      <span className={`stamp stamp--warn ${className}`} title={result.error}>
-        Sin llave para verificar
+      <span className={`seal seal--warn ${className}`} title={result.error}>
+        <Icon name="alert" /> Sin llave para verificar
       </span>
     );
   return result.valid ? (
-    <span className={`stamp ${className}`} title={`Firma ES256 del emisor (kid ${result.kid || 'desconocido'})`}>
-      <span className="stamp__main">Firma verificada</span>
-      <span className="stamp__sub">ES256</span>
+    <span className={`seal ${className}`} title={`Firma ES256 del emisor (kid ${result.kid || 'desconocido'})`}>
+      <Icon name="seal" />
+      <span>Firma verificada</span>
+      <span className="seal__alg">ES256</span>
     </span>
   ) : (
-    <span className={`stamp stamp--bad ${className}`} title={result.reason}>
-      <span className="stamp__main">Firma inválida</span>
+    <span className={`seal seal--bad ${className}`} title={result.reason}>
+      <Icon name="shieldOff" />
+      <span>Firma inválida</span>
     </span>
   );
 }
@@ -65,7 +67,7 @@ export function useVerifications(tickets) {
   return results;
 }
 
-function TicketStub({ t, verification }) {
+function PassCard({ t, verification, index, total }) {
   const payload = useMemo(() => {
     try {
       return decodeJws(t.jws).payload;
@@ -77,31 +79,42 @@ function TicketStub({ t, verification }) {
   const estado = (t.estado || 'ACTIVO').toUpperCase();
   const activo = estado === 'ACTIVO';
   return (
-    <li>
+    // En el teléfono la pila se dibuja al revés (el primer boleto activo queda completo, abajo): z-index decreciente.
+    <li className="passes__item" style={{ zIndex: total - index }}>
       <Link
         to={`/wallet/${encodeURIComponent(t.ticket_id)}`}
-        className={`stub ${activo ? '' : 'stub--used'}`}
+        className={`pass pass-card pass--tone-${index % 3} ${activo ? '' : 'pass--inactive'}`}
         aria-label={`${v.evento}, ${formatWhen(v.fecha, v.inicio)}. ${zoneLabel(v.zona)}, fila ${v.fila}, asiento ${v.numero}. ${activo ? 'Mostrar QR' : 'Ya ingresó; ver detalle'}`}
       >
-        <div className="stub__body">
-          <p className="stub__when">{formatWhen(v.fecha, v.inicio)}</p>
-          <h2 className="stub__name">{v.evento}</h2>
-          <p className="stub__zone">{zoneLabel(v.zona)}</p>
-          <div className="stub__foot">
-            {activo ? <SignatureStamp result={verification} className="stamp--sm" /> : <Estado estado={estado}>{estado === 'USADO' ? 'Ya ingresó' : undefined}</Estado>}
-            <span className="stub__open">{activo ? 'Mostrar QR' : 'Ver detalle'}</span>
+        <div className="pass__head">
+          <div className="pass-card__title">
+            <h2 className="pass-card__name">{v.evento}</h2>
+            <p className="pass-card__when">{formatWhen(v.fecha, v.inicio)}</p>
+          </div>
+          <div className="pass-field pass-field--end">
+            <span className="pass-field__label">Asiento</span>
+            <span className="pass-field__value">
+              {v.fila}-{v.numero}
+            </span>
           </div>
         </div>
-        <div className="stub__talon">
-          <div className="stub__seat">
-            <span>Fila</span>
-            <strong>{v.fila}</strong>
+        <dl className="pass__fields">
+          <div className="pass-field">
+            <dt className="pass-field__label">Zona</dt>
+            <dd className="pass-field__value">{zoneLabel(v.zona)}</dd>
           </div>
-          <div className="stub__seat">
-            <span>Asiento</span>
-            <strong>{v.numero}</strong>
+          <div className="pass-field">
+            <dt className="pass-field__label">Fila</dt>
+            <dd className="pass-field__value">{v.fila}</dd>
           </div>
-          <span className="stub__folio mono">{folio(t.ticket_id)}</span>
+          <div className="pass-field">
+            <dt className="pass-field__label">Hora</dt>
+            <dd className="pass-field__value">{v.inicio || '—'}</dd>
+          </div>
+        </dl>
+        <div className="pass-card__foot">
+          {activo ? <SignatureSeal result={verification} /> : <span className="seal seal--muted">{estado === 'USADO' ? 'Ya ingresó' : zoneLabel(estado)}</span>}
+          <span className="pass-card__open">{activo ? 'Mostrar QR' : 'Ver detalle'}</span>
         </div>
       </Link>
     </li>
@@ -156,13 +169,13 @@ export default function Wallet() {
   return (
     <main className="page wallet">
       <header className="page-head">
-        <div>
-          <h1 className="page-title">Mis boletos</h1>
+        <div className="page-head__text">
+          <h1>Mis boletos</h1>
           <p>Cada boleto lleva la firma del emisor. Tu navegador la comprueba aunque no tengas conexión.</p>
         </div>
         <div className="wallet-sync">
           <span className={offline ? 'warn-text' : 'muted'}>
-            {offline ? 'Mostrando la copia cifrada de este dispositivo' : 'Sincronizado'}
+            {offline ? 'Copia cifrada de este dispositivo' : 'Sincronizado'}
             {state.syncedAt ? `, ${relativeTime(state.syncedAt)}` : ''}
           </span>
           {isAuthenticated && (
@@ -192,14 +205,14 @@ export default function Wallet() {
       </div>
 
       {state.loading && tickets.length === 0 ? (
-        <div className="stub-list" aria-busy="true">
+        <div className="passes passes--loading" aria-busy="true">
           {[0, 1].map((i) => (
-            <div key={i} className="placeholder" style={{ height: 170 }} />
+            <div key={i} className="placeholder pass-placeholder" />
           ))}
         </div>
       ) : tickets.length === 0 ? (
         state.error && offline ? (
-          <StateBlock kind="error" title="No pudimos cargar tus boletos" action={<Button onClick={refresh}>Reintentar</Button>}>
+          <StateBlock kind="error" title="No pudimos cargar tus boletos" action={<Button variant="tinted" onClick={refresh}>Reintentar</Button>}>
             {errorMessage(state.error)}. Este dispositivo todavía no tiene una copia local; conéctate y vuelve a intentarlo.
           </StateBlock>
         ) : (
@@ -208,9 +221,9 @@ export default function Wallet() {
           </StateBlock>
         )
       ) : (
-        <ul className="stub-list">
-          {tickets.map((t) => (
-            <TicketStub key={t.ticket_id} t={t} verification={verifications[t.ticket_id]} />
+        <ul className="passes">
+          {tickets.map((t, i) => (
+            <PassCard key={t.ticket_id} t={t} index={i} total={tickets.length} verification={verifications[t.ticket_id]} />
           ))}
         </ul>
       )}

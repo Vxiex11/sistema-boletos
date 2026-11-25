@@ -14,7 +14,7 @@ import { formatShortDate, formatTime } from '../../lib/format.js';
 
 const EVENT_KEY = 'boletos.aforo.evento';
 
-/** Barra de capacidad: dentro (oro) sobre vendidos (claro) sobre el total. */
+/** Barra de capacidad: dentro (verde) sobre vendidos (gris claro) sobre el total. */
 function CapacityBar({ capacidad, vendidos, ingresados }) {
   const pv = capacidad ? Math.min(100, (vendidos / capacidad) * 100) : 0;
   const pi = capacidad ? Math.min(100, (ingresados / capacidad) * 100) : 0;
@@ -22,7 +22,6 @@ function CapacityBar({ capacidad, vendidos, ingresados }) {
     <div className="capacity" role="img" aria-label={`Dentro ${ingresados} de ${capacidad} lugares; vendidos ${vendidos}`}>
       <span className="capacity__sold" style={{ width: `${pv}%` }} />
       <span className="capacity__in" style={{ width: `${pi}%` }} />
-      <span className="capacity__tick" style={{ left: '50%' }} />
     </div>
   );
 }
@@ -156,10 +155,10 @@ export default function Aforo() {
   const liveText = live === 'live' ? 'En vivo, se actualiza cada 2 s' : live === 'polling' ? 'Se actualiza cada 3 s' : 'Conectando…';
 
   return (
-    <main className="page aforo">
+    <main className="page page--wide aforo">
       <header className="page-head">
-        <div>
-          <h1 className="page-title">Aforo</h1>
+        <div className="page-head__text">
+          <h1>Aforo</h1>
           <p className={`live-line ${live === 'live' ? 'is-live' : ''}`}>
             {aforo?.nombre ? `${aforo.nombre}. ` : ''}
             {liveText}
@@ -197,8 +196,8 @@ export default function Aforo() {
                 <p className="count__num num">{aforo ? ingresados : '—'}</p>
                 <p className="count__label">
                   {ingresados === 1 ? 'persona dentro' : 'personas dentro'} de {aforo ? cap : '—'} lugares
-                  {aforo ? <span className="muted">, {pct.toFixed(pct < 10 && pct > 0 ? 1 : 0)} % de ocupación</span> : null}
                 </p>
+                {aforo ? <p className="count__pct num">{pct.toFixed(pct < 10 && pct > 0 ? 1 : 0)} % de ocupación</p> : null}
                 <CapacityBar capacidad={cap} vendidos={vendidos} ingresados={ingresados} />
                 <dl className="figures">
                   <div className="figures__in">
@@ -229,6 +228,7 @@ export default function Aforo() {
               </h2>
               <Button
                 size="sm"
+                variant="tinted"
                 onClick={() => {
                   integrity.reload();
                   ledger.reload();

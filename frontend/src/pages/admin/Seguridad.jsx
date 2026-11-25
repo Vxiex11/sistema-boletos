@@ -50,7 +50,7 @@ export default function Seguridad() {
   return (
     <div className="stack">
       <div className="admin-bar">
-        <div className="tabs tabs--sub" role="tablist" aria-label="Filtro">
+        <div className="segmented" role="tablist" aria-label="Filtro">
           <button role="tab" aria-selected={filter === 'todos'} onClick={() => setFilter('todos')}>
             Todos<span className="count">{rows.length}</span>
           </button>

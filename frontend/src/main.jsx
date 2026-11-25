@@ -4,11 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
 import { AuthProvider } from './auth/AuthContext.jsx';
 import { ToastProvider } from './components/Toast.jsx';
-// Tipografías (solo subconjunto latin y los pesos que se usan)
-import '@fontsource/big-shoulders-display/latin-700';
-import '@fontsource/big-shoulders-display/latin-800';
-import '@fontsource/atkinson-hyperlegible/latin-400';
-import '@fontsource/atkinson-hyperlegible/latin-700';
+// Tipografía: SF Pro del sistema en Apple; Inter Variable (latin) se declara en base.css como respaldo.
 import './styles/base.css';
 import './styles/layout.css';
 import './styles/ui.css';
@@ -19,7 +15,7 @@ if (!globalThis.crypto?.subtle) {
   // gateway (style-src 'self') bloquea atributos style="" en HTML, pero no las asignaciones desde JS.
   const p = document.createElement('p');
   p.textContent = 'Esta aplicación necesita WebCrypto: ábrela por HTTPS o desde localhost.';
-  Object.assign(p.style, { padding: '24px', fontFamily: 'system-ui, sans-serif', color: '#1F1418' });
+  Object.assign(p.style, { padding: '24px', fontFamily: '-apple-system, system-ui, sans-serif', color: '#1D1D1F' });
   document.getElementById('root').replaceChildren(p);
 } else {
   createRoot(document.getElementById('root')).render(

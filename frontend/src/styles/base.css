@@ -1,61 +1,146 @@
 /*
- * Taquilla del auditorio: identidad visual.
- * Guinda IPN (telón) sobre papel blanco; oro como tinta de sello; modo oscuro solo para la puerta.
- * Las fuentes se importan en main.jsx (@fontsource, subconjunto latin).
+ * Taquilla: sistema visual.
+ * Claro (páginas públicas) por defecto; oscuro para escenas inmersivas (mapa, puerta, aforo, Cómo funciona).
+ * SF Pro en dispositivos Apple (-apple-system); Inter Variable empaquetada como respaldo (Windows, Linux, Android).
  */
 
+/* Inter Variable 4 (subconjunto latin, ejes wght y opsz). Solo se descarga si -apple-system no existe. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2') format('woff2-variations'),
+    url('@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
-  /* Paleta base */
-  --telon: #74203f;
-  --telon-deep: #4e1229;
-  --telon-08: #f2e9ec; /* telón 8 % sobre papel */
-  --telon-04: #f8f3f5;
-  --papel: #ffffff;
-  --papel-2: #f4f0f1;
-  --tinta: #1f1418;
-  --tinta-2: #6b5a60;
-  --regla: #dcd2d5;
-  --campo: #8f7c83; /* bordes de campos: 3.9:1 sobre papel */
-  --oro: #b98a2e;
-  --oro-tinta: #8c6722; /* oro para texto pequeño: 5.1:1 */
-  --oro-12: #f5eddd;
-  --valido: #1e7a4c;
-  --valido-10: #e6f1eb;
-  --falso: #b3261e;
-  --falso-08: #f9e9e8;
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, monospace;
 
-  /* Roles semánticos (el modo puerta los redefine) */
-  --bg: var(--papel);
-  --surface: var(--papel-2);
-  --text: var(--tinta);
-  --text-2: var(--tinta-2);
-  --rule: var(--regla);
-  --field: var(--campo);
-  --accent: var(--telon);
-  --accent-hover: var(--telon-deep);
-  --accent-ink: #ffffff;
-  --accent-soft: var(--telon-08);
-  --warn: var(--oro-tinta);
-  --warn-soft: var(--oro-12);
-  --ok: var(--valido);
-  --ok-soft: var(--valido-10);
-  --bad: var(--falso);
-  --bad-soft: var(--falso-08);
-  --focus: var(--telon);
+  /* Claro */
+  --bg: #ffffff;
+  --bg-grouped: #f5f5f7;
+  --cell: #ffffff;
+  --fill: #e8e8ed;
+  --fill-2: #f5f5f7;
+  --text: #1d1d1f;
+  --text-2: #6e6e73;
+  --text-3: #86868b;
+  --hairline: #d2d2d7;
+  --separator: rgba(0, 0, 0, 0.1);
+  --accent: #0071e3;
+  --accent-hover: #0077ed;
+  --accent-soft: rgba(0, 113, 227, 0.1);
+  --link: #0066cc;
+  --on-accent: #ffffff;
+  --focus: #0071e3;
+  --ok: #248a3d;
+  --ok-soft: rgba(36, 138, 61, 0.1);
+  --warn: #b25000;
+  --warn-soft: rgba(255, 159, 10, 0.14);
+  --bad: #d70015;
+  --bad-soft: rgba(215, 0, 21, 0.08);
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-solid: rgba(255, 255, 255, 0.96);
+  --glass-line: rgba(0, 0, 0, 0.1);
+  --glass-highlight: transparent;
+  --sheet: rgba(255, 255, 255, 0.82);
+  --shadow-float: 0 12px 40px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.06);
 
-  --font-display: 'Big Shoulders Display', 'Arial Narrow', 'Roboto Condensed', sans-serif;
-  --font-ui: 'Atkinson Hyperlegible', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Holográfico (boleto y un solo brillo en la cartelera) */
+  --holo-blue: #0a84ff;
+  --holo-indigo: #5e5ce6;
+  --holo-violet: #bf5af2;
+  --holo-cyan: #64d2ff;
 
-  --r-btn: 6px;
-  --r-box: 4px;
+  /* Movimiento */
+  --ease: cubic-bezier(0.28, 0.11, 0.32, 1);
+  --spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 
-  --gutter: clamp(16px, 4vw, 40px);
-  --maxw: 1200px;
-  --header-h: 60px;
-  --bottom-nav-h: 0px;
+  /* Forma */
+  --r-pass: 24px;
+  --r-panel: 18px;
+  --r-cell: 12px;
+  --r-input: 12px;
+  --r-pill: 980px;
+
+  /* Medidas */
+  --gutter: 16px;
+  --w-read: 980px;
+  --w-wide: 1200px;
+  --nav-h: 44px;
+  --tab-h: 0px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
 
   color-scheme: light;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --gutter: 32px;
+    --nav-h: 48px;
+  }
+}
+
+/* Escenas oscuras: mismos roles, otros valores */
+.theme-dark {
+  --bg: #000000;
+  --bg-grouped: #000000;
+  --cell: #1c1c1e;
+  --fill: #2c2c2e;
+  --fill-2: #1c1c1e;
+  --text: #f5f5f7;
+  --text-2: #a1a1a6;
+  --text-3: #8e8e93;
+  --hairline: #38383a;
+  --separator: rgba(255, 255, 255, 0.12);
+  --accent: #2997ff;
+  --accent-hover: #47a6ff;
+  --accent-soft: rgba(41, 151, 255, 0.16);
+  --link: #2997ff;
+  --on-accent: #ffffff;
+  --focus: #2997ff;
+  --ok: #30d158;
+  --ok-soft: rgba(48, 209, 88, 0.14);
+  --warn: #ff9f0a;
+  --warn-soft: rgba(255, 159, 10, 0.16);
+  --bad: #ff453a;
+  --bad-soft: rgba(255, 69, 58, 0.16);
+  --glass: rgba(22, 22, 23, 0.72);
+  --glass-solid: rgba(22, 22, 23, 0.97);
+  --glass-line: rgba(255, 255, 255, 0.1);
+  --glass-highlight: rgba(255, 255, 255, 0.18);
+  --sheet: rgba(28, 28, 30, 0.78);
+  --shadow-float: 0 16px 48px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+/* Secciones claras dentro de una escena oscura (Cómo funciona) */
+.theme-light {
+  --bg: #ffffff;
+  --bg-grouped: #f5f5f7;
+  --cell: #ffffff;
+  --fill: #e8e8ed;
+  --fill-2: #f5f5f7;
+  --text: #1d1d1f;
+  --text-2: #6e6e73;
+  --text-3: #86868b;
+  --hairline: #d2d2d7;
+  --separator: rgba(0, 0, 0, 0.1);
+  --accent: #0071e3;
+  --accent-hover: #0077ed;
+  --accent-soft: rgba(0, 113, 227, 0.1);
+  --link: #0066cc;
+  --focus: #0071e3;
+  --ok: #248a3d;
+  --warn: #b25000;
+  --bad: #d70015;
+  color-scheme: light;
+  background: var(--bg);
+  color: var(--text);
 }
 
 *,
@@ -67,20 +152,34 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
   min-height: 100dvh;
-  background: var(--papel);
-  color: var(--tinta);
-  font-family: var(--font-ui);
-  font-size: 16px;
-  line-height: 1.5;
+  background: #ffffff;
+  color: #1d1d1f;
+  font-family: var(--font);
+  font-size: 17px;
+  line-height: 1.47;
+  letter-spacing: -0.014em;
+  font-synthesis: none;
+  font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   overflow-x: hidden;
+}
+
+/* El fondo del documento sigue a la escena (evita destellos blancos al hacer rebote en iOS) */
+body:has(.app--dark) {
+  background: #000000;
+}
+
+body:has(.app--grouped) {
+  background: #f5f5f7;
 }
 
 img,
@@ -96,17 +195,22 @@ input,
 select,
 textarea {
   font: inherit;
+  letter-spacing: inherit;
   color: inherit;
+}
+
+button {
+  cursor: pointer;
 }
 
 a {
-  color: inherit;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+  color: var(--link);
+  text-decoration: none;
 }
 
 a:hover {
-  text-decoration-thickness: 2px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 :focus-visible {
@@ -115,8 +219,7 @@ a:hover {
 }
 
 ::selection {
-  background: var(--telon);
-  color: #fff;
+  background: rgba(0, 113, 227, 0.24);
 }
 
 h1,
@@ -125,28 +228,35 @@ h3,
 h4 {
   margin: 0;
   font-weight: 700;
-  line-height: 1.15;
+  color: var(--text);
   text-wrap: balance;
 }
 
-/* Títulos de página y de sección: tipo cartel */
-h1,
-h2 {
-  font-family: var(--font-display);
-  font-weight: 800;
-  line-height: 0.95;
-}
-
 h1 {
-  font-size: clamp(2.5rem, 5.4vw, 4.5rem);
+  font-size: 34px;
+  line-height: 1.12;
+  letter-spacing: -0.022em;
 }
 
 h2 {
-  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  font-size: 28px;
+  line-height: 1.14;
+  letter-spacing: -0.02em;
 }
 
 h3 {
-  font-size: 1.25rem;
+  font-size: 21px;
+  line-height: 1.19;
+  letter-spacing: -0.016em;
+  font-weight: 600;
+}
+
+@media (min-width: 768px) {
+  h1 {
+    font-size: 48px;
+    line-height: 1.08;
+    letter-spacing: -0.026em;
+  }
 }
 
 p {
@@ -157,11 +267,13 @@ p {
 code,
 kbd,
 .mono {
-  font-family: var(--font-mono);
-  font-size: 0.86em;
+  font-family: var(--mono);
+  font-size: 0.88em;
+  letter-spacing: 0;
 }
 
-.num {
+.num,
+.tnum {
   font-variant-numeric: tabular-nums;
 }
 

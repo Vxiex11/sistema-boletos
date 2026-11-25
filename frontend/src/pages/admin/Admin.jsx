@@ -22,13 +22,13 @@ export default function Admin() {
     setParams({ tab: id }, { replace: true });
   };
   return (
-    <main className="page admin">
-      <header className="page-head">
-        <div>
-          <h1 className="page-title">Administración</h1>
+    <main className="page page--wide admin">
+      <header className="page-head admin__head">
+        <div className="page-head__text">
+          <h1>Administración</h1>
         </div>
       </header>
-      <div className="tabs" role="tablist" aria-label="Secciones">
+      <div className="segmented admin__tabs" role="tablist" aria-label="Secciones">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => select(t.id)}>
             {t.label}

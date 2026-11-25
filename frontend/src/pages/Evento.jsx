@@ -19,11 +19,11 @@ import { formatCountdown, formatMoney, formatWhen, zoneLabel } from '../lib/form
 
 const MAX_SEATS = 6;
 
-/** RF-46/47: estado del mapa en vivo como una línea de texto discreta. */
+/** RF-46/47: estado del mapa en vivo como una línea discreta con un icono. */
 function IntegrityLine({ status, stats }) {
   const live = status === 'live';
   return (
-    <p className={`integrity ${live ? 'integrity--live' : ''}`} aria-live="polite">
+    <p className={`integrity ${live ? 'integrity--live' : ''} ${stats.rejected > 0 ? 'integrity--bad' : ''}`} aria-live="polite">
       <Icon name={stats.rejected > 0 ? 'shieldOff' : 'shield'} />
       <span>
         {live ? (
@@ -52,19 +52,19 @@ function Legend() {
   return (
     <ul className="legend" aria-label="Simbología del mapa">
       <li>
-        <span className="seat seat--legend" /> Disponible
+        <span className="swatch swatch--disponible" /> Disponible
       </li>
       <li>
-        <span className="seat seat--legend seat--selected" /> Tu selección
+        <span className="swatch swatch--selected" /> Tu selección
       </li>
       <li>
-        <span className="seat seat--legend seat--selected seat--mine" /> Apartado por ti
+        <span className="swatch swatch--mine" /> Apartado por ti
       </li>
       <li>
-        <span className="seat seat--legend seat--bloqueado" /> Apartado por otra persona
+        <span className="swatch swatch--bloqueado" /> Apartado por otra persona
       </li>
       <li>
-        <span className="seat seat--legend seat--vendido" /> Vendido
+        <span className="swatch swatch--vendido" /> Vendido
       </li>
     </ul>
   );
@@ -220,9 +220,9 @@ export default function Evento() {
 
   if (loading && !data) {
     return (
-      <main className="page">
-        <div className="placeholder" style={{ height: 120, marginBottom: 24 }} />
-        <div className="placeholder" style={{ height: 420 }} />
+      <main className="page page--wide evento">
+        <div className="placeholder evento-ph evento-ph--head" />
+        <div className="placeholder evento-ph evento-ph--map" />
       </main>
     );
   }
@@ -234,12 +234,12 @@ export default function Evento() {
           kind="error"
           title={error?.status === 404 ? 'Esta función no existe' : 'No pudimos cargar la función'}
           action={
-            <div className="row" style={{ justifyContent: 'center' }}>
-              <Link className="btn" to="/">
+            <>
+              <Link className="btn btn--primary" to="/">
                 Volver a la cartelera
               </Link>
               {error?.status !== 404 && <Button onClick={reload}>Reintentar</Button>}
-            </div>
+            </>
           }
         >
           {error ? `${errorMessage(error)}.` : 'El servicio no devolvió datos de la función.'} {error?.status === 404 ? 'Puede que la hayan cancelado; revisa la cartelera.' : 'Vuelve a intentarlo en unos segundos.'}
@@ -254,14 +254,17 @@ export default function Evento() {
   const lockSeats = lock?.asientos || [];
   const compact = (lock ? lockSeats : selectedSeats).map((s) => seatName(s.fila, s.numero)).join(', ');
 
+  const count = lock ? lockSeats.length : selectedSeats.length;
+
   return (
-    <main className="page evento">
+    <main className="page page--wide evento">
       <Link to="/" className="back-link">
-        Volver a la cartelera
+        <Icon name="chevronLeft" />
+        Cartelera
       </Link>
       <header className="evento__head">
-        <h1 className="evento__title">{evento.nombre}</h1>
         <p className="evento__when">{formatWhen(evento.fecha, evento.hora_inicio, evento.hora_fin)}</p>
+        <h1 className="evento__title">{evento.nombre}</h1>
         {evento.descripcion && <p className="evento__desc">{evento.descripcion}</p>}
         {evento.estado && evento.estado !== 'PUBLICADO' && (
           <p>
@@ -285,7 +288,8 @@ export default function Evento() {
           </div>
         </section>
 
-        <aside className={`sel ${lock ? 'sel--locked' : ''}`} aria-live="polite" aria-label="Tu selección">
+        <aside className={`sel ${lock ? 'sel--locked' : ''} ${count > 0 ? 'sel--filled' : ''}`} aria-live="polite" aria-label="Tu selección">
+          <div className="sel__grabber" aria-hidden="true" />
           {lock ? (
             <div className="sel__inner">
               <div className="sel__head">
@@ -295,12 +299,10 @@ export default function Evento() {
                   <span>para pagar</span>
                 </p>
               </div>
-              <div className="bar bar--oro" aria-hidden="true">
-                <span style={{ width: `${Math.min(100, (secondsLeft / ttlTotal) * 100)}%` }} />
+              <div className="sel__bar" aria-hidden="true">
+                <span style={{ transform: `scaleX(${Math.min(1, secondsLeft / ttlTotal)})` }} />
               </div>
-              <p className="sel__compact">
-                {plural(lockSeats.length, 'asiento', 'asientos')}: {compact}
-              </p>
+              <p className="sel__compact">{compact}</p>
               <ul className="sel__list">
                 {lockSeats.map((a) => (
                   <li key={a.id}>
@@ -338,7 +340,7 @@ export default function Evento() {
             <div className="sel__inner">
               <div className="sel__head">
                 <h2 className="sel__title">Tu selección</h2>
-                <span className="muted num">
+                <span className="sel__count num">
                   {selected.size} de {MAX_SEATS}
                 </span>
               </div>
@@ -357,7 +359,7 @@ export default function Evento() {
                           </span>
                           <span className="sel__price">
                             <span className="num">{formatMoney(z?.precio_centavos)}</span>
-                            <button className="link-btn link-btn--quiet" onClick={() => toggle(s)} aria-label={`Quitar el asiento ${seatName(s.fila, s.numero)}`}>
+                            <button className="link-btn" onClick={() => toggle(s)} aria-label={`Quitar el asiento ${seatName(s.fila, s.numero)}`}>
                               Quitar
                             </button>
                           </span>
@@ -384,7 +386,7 @@ export default function Evento() {
                   </Button>
                 </div>
               )}
-              <p className="sel__note">El total final lo calcula el servidor con la tarifa oficial de cada zona; el navegador no puede cambiarlo.</p>
+              <p className="sel__note sel__note--secondary">El total final lo calcula el servidor con la tarifa oficial de cada zona; el navegador no puede cambiarlo.</p>
             </div>
           )}
         </aside>
