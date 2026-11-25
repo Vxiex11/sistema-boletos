@@ -23,6 +23,7 @@ resource "azurerm_container_app" "svc" {
 
   name                         = local.app_name[each.key]
   container_app_environment_id = azurerm_container_app_environment.this.id
+  workload_profile_name        = "Consumption"
   resource_group_name          = azurerm_resource_group.this.name
   revision_mode                = "Single"
   tags                         = merge(local.tags, { modulo = local.modulo[each.key] })
@@ -153,6 +154,7 @@ resource "azurerm_container_app" "svc" {
 resource "azurerm_container_app" "gateway" {
   name                         = local.app_name["gateway"]
   container_app_environment_id = azurerm_container_app_environment.this.id
+  workload_profile_name        = "Consumption"
   resource_group_name          = azurerm_resource_group.this.name
   revision_mode                = "Single"
   tags                         = merge(local.tags, { modulo = "gateway" })

@@ -12,6 +12,7 @@
 #   FORCE_BUILD=1                 reconstruye aunque la imagen con esa etiqueta ya exista en ACR
 #   AZ_SUBSCRIPTION=<id|nombre>   suscripción a usar (default: la activa en az)
 #   TF_BACKEND_CONFIG=<archivo>   estado remoto de Terraform (docs/DESPLIEGUE.md §8)
+#   TF_REPLACE="<recurso> ..."    recursos que Terraform debe recrear (p. ej. azurerm_container_app_environment.this)
 set -euo pipefail
 # shellcheck source=scripts/azure-common.sh
 source "$(dirname "$0")/azure-common.sh"
@@ -153,6 +154,8 @@ paso "6/6 Despliegue completo: PostgreSQL, secretos en Key Vault y Container App
 info "La primera vez tarda ~10–15 min (PostgreSQL Flexible Server es lo más lento)."
 # Sin --yes, Terraform muestra el plan y pide "yes" (por eso aquí no va -input=false).
 APPLY_ARGS=(-compact-warnings -var "image_tag=$TAG")
+# TF_REPLACE="recurso1 recurso2": fuerza a recrear recursos (p. ej. el entorno de Container Apps).
+for r in ${TF_REPLACE:-}; do APPLY_ARGS+=("-replace=$r"); done
 if [ "$AUTO_APPROVE" = 1 ]; then APPLY_ARGS+=(-input=false -auto-approve); fi
 tf apply "${APPLY_ARGS[@]}" || die "terraform apply no se completó (cancelado o con error). Si fue un 403 de Key Vault recién creado, espera 2 min y vuelve a correr este script (docs/DESPLIEGUE.md §7)."
 

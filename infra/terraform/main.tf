@@ -35,6 +35,15 @@ resource "azurerm_container_app_environment" "this" {
   resource_group_name        = azurerm_resource_group.this.name
   log_analytics_workspace_id = azurerm_log_analytics_workspace.this.id
   tags                       = local.tags
+
+  # Perfil de carga "Consumption" explícito: fuerza un entorno estándar. Un entorno solo-consumo puede
+  # quedar en modo "express" (p. ej. en Azure for Students), que NO admite referencias a Key Vault ni
+  # contenedores sidecar (Redis del catálogo). Express no admite perfiles de carga, así que con este
+  # bloque el entorno siempre es estándar. Se sigue pagando solo por consumo.
+  workload_profile {
+    name                  = "Consumption"
+    workload_profile_type = "Consumption"
+  }
 }
 
 # ------------------------------------------------------------------ Registro de imágenes
