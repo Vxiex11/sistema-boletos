@@ -8,6 +8,7 @@ LOG_DIR="$ROOT/.dev/deploy-logs"   # .dev/ ya está en .gitignore y en .dockerig
 SERVICES=(identity catalog payments issuance wallet access)
 PROVIDERS=(Microsoft.App Microsoft.OperationalInsights Microsoft.ContainerRegistry Microsoft.KeyVault
            Microsoft.DBforPostgreSQL Microsoft.ManagedIdentity)
+export CHECKPOINT_DISABLE=1   # sin consultas de versión a HashiCorp en cada comando
 TAG_PROYECTO="boletos-cripto2"   # coincide con local.tags.proyecto en Terraform
 
 if [ -t 1 ]; then
@@ -29,7 +30,9 @@ require_tools() {
   command -v az >/dev/null 2>&1 || die "No se encontró Azure CLI (az). Instálalo: https://learn.microsoft.com/cli/azure/install-azure-cli"
   command -v terraform >/dev/null 2>&1 || die "No se encontró Terraform ≥ 1.6. Instálalo: https://developer.hashicorp.com/terraform/install"
   local v
-  v="$(terraform version 2>/dev/null | head -1 | sed -E 's/^Terraform v([0-9.]+).*/\1/')"
+  # Sin "head": con pipefail, head cierra la tubería, terraform recibe SIGPIPE y set -e aborta sin mensaje.
+  v="$(terraform version 2>/dev/null | sed -nE '1s/^Terraform v([0-9.]+).*/\1/p' || true)"
+  [ -n "$v" ] || die "No se pudo leer la versión de Terraform (terraform version)"
   if [ "$(printf '%s\n%s\n' "1.6.0" "$v" | sort -V | head -1)" != "1.6.0" ]; then
     die "Se necesita Terraform ≥ 1.6 (tienes $v)"
   fi
@@ -107,7 +110,7 @@ tf_output() {
 }
 
 tf_state_attr() {  # tf_state_attr <dirección> <atributo>
-  tf state show -no-color "$1" 2>/dev/null | sed -n -E "s/^[[:space:]]+$2[[:space:]]+= \"(.*)\"$/\1/p" | head -1
+  tf state show -no-color "$1" 2>/dev/null | sed -n -E "s/^[[:space:]]+$2[[:space:]]+= \"(.*)\"$/\1/p" | sed -n 1p
 }
 
 confirmar() {  # confirmar "<texto esperado>" "<mensaje>"
