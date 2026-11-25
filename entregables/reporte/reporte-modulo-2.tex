@@ -288,11 +288,11 @@ ambos casos se explican abajo.
 RNF-31 & Cumple & Script Lua atómico de dos fases (verifica todos los asientos y solo entonces escribe todos) y un segundo filtro en la base de datos. Sección~\ref{sec:concurrencia}. \\
 RNF-32 & Cumple & HMAC-SHA256 con llaves de 32 bytes generadas al azar; las llaves por conexión se derivan con HKDF-SHA256. \\
 RNF-33 & Cumple & \code{hmac.compare_digest} en el servidor y \code{crypto.subtle.verify} en el navegador. \\
-RNF-34 & Cumple & Las llaves viven en Azure Key Vault y llegan al contenedor por identidad administrada; en local se generan en un archivo ignorado por Git. gitleaks y Bandit corren en cada push. \\
+RNF-34 & Cumple & Las llaves se generan al azar en cada despliegue, viven en Azure Key Vault y cada contenedor recibe solo las suyas como secreto cifrado de Container Apps; en local se generan en un archivo ignorado por Git. gitleaks y Bandit corren en cada push. \\
 RNF-35 & Cumple & JWKS de M1 en caché por 5 minutos, recarga ante un \code{kid} desconocido y rechazo de algoritmos distintos de ES256. \\
 RNF-36 & Cumple en operación normal & Bloqueo: mediana 7.3 ms y p95 9.5 ms. Propagación al mapa de otro navegador: p95 8.6 ms. Con 50 solicitudes simultáneas en un solo proceso, el p95 sube a 373 ms (tabla~\ref{tab:mediciones}). \\
 RNF-37 & Cumple & Contrato generado desde el código en \code{docs/api/openapi-modulo2.yaml}; formatos de \code{lock_token} y mensajes WebSocket en \code{docs/CONTRATOS.md}. \\
-RNF-38 & Parcial & HTTPS y WSS terminan en el ingress de Azure. Entre servicios el tráfico va por la red privada de Container Apps con llave interna; la PKI ya emite certificados de perfil \emph{service}, pero los servicios aún no los usan para mTLS. \\
+RNF-38 & Parcial & HTTPS y WSS en todo el recorrido, también entre servicios. Cada servicio rechaza (403) lo que no trae la llave del gateway o la llave interna; la PKI ya emite certificados de perfil \emph{service}, pero los servicios aún no los usan para mTLS. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -422,6 +422,7 @@ de la implementación.
 \code{map_key} & Memoria de M2 y del navegador & Firmar los mensajes de una sola conexión WebSocket \\
 Llave del bus & Memoria de cada réplica & Autenticar los mensajes entre réplicas en Redis \\
 \code{INTERNAL_API_KEY} & Key Vault, todos los módulos & Autenticar llamadas internas \\
+\code{GATEWAY_SHARED_KEY} & Key Vault, gateway y todos los módulos & Probar que la petición pasó por el gateway \\
 JWKS de M1 & Público, en caché 5 min & Verificar los JWT de los usuarios \\
 \bottomrule
 \end{tabularx}
@@ -796,11 +797,17 @@ validar sin preguntarle a la wallet.
 \end{figure}
 
 La infraestructura completa se describe con Terraform (figura~\ref{fig:azure}): un grupo de recursos, Azure
-Container Registry para las imágenes, un entorno de Azure Container Apps con los seis servicios con ingreso
-interno y el gateway como única entrada pública con HTTPS, PostgreSQL Flexible Server con una base de datos por
-módulo, Azure Key Vault con todos los secretos y una identidad administrada que permite a los contenedores leer
-los secretos y descargar las imágenes sin contraseñas. Los secretos los genera Terraform al azar en cada
-despliegue, así que cada ambiente nuevo tiene su propia CA y sus propias llaves.
+Container Registry para las imágenes, un entorno de Azure Container Apps con los seis servicios y el gateway,
+PostgreSQL Flexible Server con una base de datos por módulo y Azure Key Vault con todos los secretos. Los
+secretos los genera Terraform al azar en cada despliegue, así que cada ambiente nuevo tiene su propia CA y sus
+propias llaves; cada contenedor recibe solo los suyos.
+
+La suscripción Azure for Students crea el entorno en modalidad \emph{express}, que no admite ingreso interno
+entre aplicaciones ni contenedores auxiliares. Por eso cada servicio tiene su propia dirección HTTPS, pero
+solo atiende peticiones que traen la llave del gateway (\code{X-Gateway-Key}, que nginx agrega y sobrescribe)
+o la llave interna entre servicios (\code{X-Internal-Key}); cualquier otra recibe 403, también el WebSocket.
+Ambas se comparan en tiempo constante. En la práctica, el navegador solo puede entrar por el gateway. Redis
+corre dentro del mismo contenedor del Módulo 2, escuchando únicamente en \code{127.0.0.1} y con contraseña.
 
 Dos scripts permiten crear y destruir todo el ambiente cuantas veces se necesite: \code{scripts/azure-up.sh}
 construye las imágenes, aplica Terraform e imprime la URL, y \code{scripts/azure-down.sh} lo elimina. En local

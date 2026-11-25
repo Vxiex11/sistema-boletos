@@ -133,6 +133,20 @@ build_image boletos-gateway gateway/Dockerfile
 # ------------------------------------------------------------------------------------------------
 paso "6/6 Despliegue completo: PostgreSQL, secretos en Key Vault y Container Apps"
 info "La primera vez tarda ~10–15 min (PostgreSQL Flexible Server es lo más lento)."
+
+# Una app que quedó a medias en Azure tras un apply fallido, pero que no está en el estado, haría
+# fallar el siguiente apply ("already exists"). Se borra para que Terraform la cree limpia.
+ESTADO="$(tf state list 2>/dev/null || true)"
+for app in "${SERVICES[@]}" gateway; do
+  if [ "$app" = gateway ]; then addr='azurerm_container_app.gateway'; else addr="azurerm_container_app.svc[\"$app\"]"; fi
+  grep -qxF "$addr" <<<"$ESTADO" && continue
+  nombre="${RG#rg-}-$app"
+  if az resource show -g "$RG" -n "$nombre" --resource-type Microsoft.App/containerApps --query id -o tsv >/dev/null 2>&1; then
+    warn "$nombre quedó de un intento anterior fuera del estado de Terraform; se borra para recrearla"
+    az resource delete -g "$RG" -n "$nombre" --resource-type Microsoft.App/containerApps >/dev/null 2>&1 \
+      || warn "No se pudo borrar $nombre; si el apply falla con 'already exists', bórrala en el portal"
+  fi
+done
 # Sin --yes, Terraform muestra el plan y pide "yes" (por eso aquí no va -input=false).
 APPLY_ARGS=(-compact-warnings -var "image_tag=$TAG")
 # TF_REPLACE="recurso1 recurso2": fuerza a recrear recursos (p. ej. el entorno de Container Apps).

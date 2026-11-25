@@ -30,7 +30,7 @@ flowchart LR
 
     subgraph rg["Grupo de recursos rg-boletos"]
         subgraph cae["Container Apps Environment · cae-boletos"]
-            gw["gateway<br/>nginx + SPA :8080<br/>HTTPS · pone X-Gateway-Key"]
+            gw["gateway<br/>nginx + SPA :8080<br/>HTTPS + X-Gateway-Key"]
             m1["identity · M1<br/>:8000 · exige llave"]
             m2["catalog · M2<br/>:8000 · exige llave<br/>+ Redis embebido 127.0.0.1"]
             m3["payments · M3<br/>:8000 · exige llave"]
