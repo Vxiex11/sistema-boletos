@@ -9,26 +9,33 @@ import { errorMessage } from '../api/client.js';
 import { getOfflineProfile } from '../api/session.js';
 import { decodeJws } from '../crypto/jws.js';
 import { Icon } from '../components/Icons.jsx';
-import { Button, EstadoPill, StateBlock, TagLine } from '../components/ui.jsx';
-import { dateParts, relativeTime } from '../lib/format.js';
+import { Button, Estado, Notice, StateBlock } from '../components/ui.jsx';
+import { folio, formatWhen, relativeTime, zoneLabel } from '../lib/format.js';
 import { loadCachedTickets, syncTickets, ticketView, verifyTicket } from '../lib/walletSync.js';
 
-export function SignatureBadge({ result }) {
+/** RF-22: resultado de la verificación ES256 como un sello de tinta (no una pastilla). */
+export function SignatureStamp({ result, className = '' }) {
   if (!result) {
     return (
-      <span className="pill">
+      <span className={`stamp stamp--pending ${className}`}>
         <span className="spinner spinner--xs" /> Verificando firma
       </span>
     );
   }
-  if (result.error) return <span className="pill pill--amber" title={result.error}>Sin llave para verificar</span>;
+  if (result.error)
+    return (
+      <span className={`stamp stamp--warn ${className}`} title={result.error}>
+        Sin llave para verificar
+      </span>
+    );
   return result.valid ? (
-    <span className="pill pill--lime" title={`ES256 · kid ${result.kid || ''}`}>
-      <Icon name="shield" /> Firma verificada
+    <span className={`stamp ${className}`} title={`Firma ES256 del emisor (kid ${result.kid || 'desconocido'})`}>
+      <span className="stamp__main">Firma verificada</span>
+      <span className="stamp__sub">ES256</span>
     </span>
   ) : (
-    <span className="pill pill--red" title={result.reason}>
-      <Icon name="shieldOff" /> Firma inválida
+    <span className={`stamp stamp--bad ${className}`} title={result.reason}>
+      <span className="stamp__main">Firma inválida</span>
     </span>
   );
 }
@@ -58,7 +65,7 @@ export function useVerifications(tickets) {
   return results;
 }
 
-function TicketCard({ t, verification }) {
+function TicketStub({ t, verification }) {
   const payload = useMemo(() => {
     try {
       return decodeJws(t.jws).payload;
@@ -67,42 +74,37 @@ function TicketCard({ t, verification }) {
     }
   }, [t.jws]);
   const v = ticketView(t, payload);
-  const d = dateParts(v.fecha);
   const estado = (t.estado || 'ACTIVO').toUpperCase();
+  const activo = estado === 'ACTIVO';
   return (
-    <Link to={`/wallet/${encodeURIComponent(t.ticket_id)}`} className={`wticket ${estado !== 'ACTIVO' ? 'wticket--dim' : ''}`}>
-      <div className="wticket__main">
-        <div className="row row--between" style={{ alignItems: 'flex-start' }}>
-          <div className="stack stack--sm" style={{ minWidth: 0 }}>
-            <span className="wticket__date mono">
-              {d.weekday} {d.day} {d.month} · {v.inicio}
-            </span>
-            <h3 className="wticket__name">{v.evento}</h3>
+    <li>
+      <Link
+        to={`/wallet/${encodeURIComponent(t.ticket_id)}`}
+        className={`stub ${activo ? '' : 'stub--used'}`}
+        aria-label={`${v.evento}, ${formatWhen(v.fecha, v.inicio)}. ${zoneLabel(v.zona)}, fila ${v.fila}, asiento ${v.numero}. ${activo ? 'Mostrar QR' : 'Ya ingresó; ver detalle'}`}
+      >
+        <div className="stub__body">
+          <p className="stub__when">{formatWhen(v.fecha, v.inicio)}</p>
+          <h2 className="stub__name">{v.evento}</h2>
+          <p className="stub__zone">{zoneLabel(v.zona)}</p>
+          <div className="stub__foot">
+            {activo ? <SignatureStamp result={verification} className="stamp--sm" /> : <Estado estado={estado}>{estado === 'USADO' ? 'Ya ingresó' : undefined}</Estado>}
+            <span className="stub__open">{activo ? 'Mostrar QR' : 'Ver detalle'}</span>
           </div>
-          <EstadoPill estado={estado} />
         </div>
-        <div className="seat-facts">
-          <div>
-            <span>Zona</span>
-            <strong>{v.zona}</strong>
-          </div>
-          <div>
+        <div className="stub__talon">
+          <div className="stub__seat">
             <span>Fila</span>
             <strong>{v.fila}</strong>
           </div>
-          <div>
+          <div className="stub__seat">
             <span>Asiento</span>
             <strong>{v.numero}</strong>
           </div>
+          <span className="stub__folio mono">{folio(t.ticket_id)}</span>
         </div>
-      </div>
-      <div className="wticket__foot">
-        <SignatureBadge result={verification} />
-        <span className="wticket__open">
-          {estado === 'ACTIVO' ? 'Mostrar QR' : 'Ver detalle'} <Icon name="arrowRight" />
-        </span>
-      </div>
-    </Link>
+      </Link>
+    </li>
   );
 }
 
@@ -142,7 +144,9 @@ export default function Wallet() {
   if (!userId) {
     return (
       <main className="page page--narrow">
-        <StateBlock icon="wallet" title="Inicia sesión para ver tus boletos" action={<Link className="btn btn--primary" to="/login?next=/wallet">Iniciar sesión</Link>} />
+        <StateBlock icon="wallet" title="Inicia sesión para ver tus boletos" action={<Link className="btn btn--primary" to="/login?next=/wallet">Iniciar sesión</Link>}>
+          Tus boletos se guardan cifrados en este dispositivo después de tu primera sesión.
+        </StateBlock>
       </main>
     );
   }
@@ -150,72 +154,65 @@ export default function Wallet() {
   const offline = state.source === 'cache';
 
   return (
-    <main className="page">
+    <main className="page wallet">
       <header className="page-head">
         <div>
-          <TagLine>Wallet</TagLine>
           <h1 className="page-title">Mis boletos</h1>
-          <p>Cada boleto está firmado por el emisor. Tu navegador comprueba la firma aunque no tengas conexión.</p>
+          <p>Cada boleto lleva la firma del emisor. Tu navegador la comprueba aunque no tengas conexión.</p>
         </div>
         <div className="wallet-sync">
-          <span className={`pill ${offline ? 'pill--amber' : 'pill--lime'}`}>
-            <Icon name={offline ? 'wifiOff' : 'check'} />
-            {offline ? 'Copia local cifrada' : 'Sincronizado'}
+          <span className={offline ? 'warn-text' : 'muted'}>
+            {offline ? 'Mostrando la copia cifrada de este dispositivo' : 'Sincronizado'}
+            {state.syncedAt ? `, ${relativeTime(state.syncedAt)}` : ''}
           </span>
-          <span className="mono faint">{state.syncedAt ? relativeTime(state.syncedAt) : ''}</span>
           {isAuthenticated && (
-            <button className="icon-btn" onClick={refresh} aria-label="Sincronizar" title="Sincronizar">
-              {state.loading ? <span className="spinner spinner--xs" /> : <Icon name="refresh" />}
-            </button>
+            <Button size="sm" onClick={refresh} loading={state.loading}>
+              {!state.loading && <Icon name="refresh" />} Sincronizar
+            </Button>
           )}
         </div>
       </header>
 
-      {offline && state.error && (
-        <div className="notice notice--amber" style={{ marginBottom: 20 }}>
-          <Icon name="wifiOff" />
-          <div>
-            <strong>No pudimos contactar a la wallet.</strong> Mostramos la copia guardada en este dispositivo, cifrada con AES-GCM.
-          </div>
-        </div>
-      )}
-      {!isAuthenticated && (
-        <div className="notice" style={{ marginBottom: 20 }}>
-          <Icon name="info" />
-          <div>
+      <div className="stack wallet__notices">
+        {offline && state.error && (
+          <Notice kind="warn" icon="wifiOff">
+            <strong>No pudimos contactar al servidor de boletos.</strong> Te mostramos la copia guardada en este dispositivo, cifrada con AES-GCM. Sincroniza cuando vuelvas a tener conexión.
+          </Notice>
+        )}
+        {!isAuthenticated && (
+          <Notice>
             Estás viendo la copia local de {profile.nombre || profile.email}. <Link to="/login?next=/wallet">Inicia sesión</Link> para sincronizar.
-          </div>
-        </div>
-      )}
-      {state.tampered > 0 && (
-        <div className="notice notice--error" style={{ marginBottom: 20 }}>
-          <Icon name="shieldOff" />
-          <div>{state.tampered} registro(s) locales no pasaron la verificación AES-GCM y se descartaron.</div>
-        </div>
-      )}
+          </Notice>
+        )}
+        {state.tampered > 0 && (
+          <Notice kind="error" icon="shieldOff">
+            {state.tampered === 1 ? 'Un registro local no pasó' : `${state.tampered} registros locales no pasaron`} la verificación AES-GCM y lo descartamos. Sincroniza para recuperar tus boletos del servidor.
+          </Notice>
+        )}
+      </div>
 
       {state.loading && tickets.length === 0 ? (
-        <div className="wallet-grid" aria-busy="true">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="skeleton" style={{ height: 210 }} />
+        <div className="stub-list" aria-busy="true">
+          {[0, 1].map((i) => (
+            <div key={i} className="placeholder" style={{ height: 170 }} />
           ))}
         </div>
       ) : tickets.length === 0 ? (
         state.error && offline ? (
           <StateBlock kind="error" title="No pudimos cargar tus boletos" action={<Button onClick={refresh}>Reintentar</Button>}>
-            {errorMessage(state.error)}. Aún no hay copia local en este dispositivo.
+            {errorMessage(state.error)}. Este dispositivo todavía no tiene una copia local; conéctate y vuelve a intentarlo.
           </StateBlock>
         ) : (
-          <StateBlock icon="ticket" title="Aún no tienes boletos" action={<Link className="btn btn--primary" to="/">Explorar la cartelera</Link>}>
+          <StateBlock icon="ticket" title="Todavía no tienes boletos" action={<Link className="btn btn--primary" to="/">Ver la cartelera</Link>}>
             Cuando completes una compra, tus boletos aparecerán aquí.
           </StateBlock>
         )
       ) : (
-        <div className="wallet-grid">
+        <ul className="stub-list">
           {tickets.map((t) => (
-            <TicketCard key={t.ticket_id} t={t} verification={verifications[t.ticket_id]} />
+            <TicketStub key={t.ticket_id} t={t} verification={verifications[t.ticket_id]} />
           ))}
-        </div>
+        </ul>
       )}
     </main>
   );

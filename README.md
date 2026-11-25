@@ -47,3 +47,10 @@ Detalles en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 - [docs/MODULO-2.md](docs/MODULO-2.md) — diseño del Módulo 2 (cartelera y asientos)
 - [docs/POLITICA-CRIPTOGRAFICA.md](docs/POLITICA-CRIPTOGRAFICA.md) — primitivas, parámetros y gestión de llaves
 - [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) — Azure y Docker
+- [docs/MATRIZ-RF.md](docs/MATRIZ-RF.md) — dónde se implementa y se prueba cada RF-01 a RF-56
+
+## Entregables del Módulo 2 (`entregables/modulo-2/`)
+- `RNF-CU-Modulo-2.docx`: requerimientos no funcionales y casos de uso, sombreados en amarillo claro para pegarlos en el documento del proyecto
+- `Gantt-Modulo-2.gan` (GanttProject) y `Gantt-Modulo-2.csv`: actividades con inicio, fin y responsable
+- `esquema-bd-modulo-2.sql` y `diagrama-bd-modulo-2.png`: base de datos del módulo (importable en el gestor que elijan)
+- `arquitectura-modulo-2.png`; los demás diagramas (sistema, secuencias, Azure) están en `entregables/diagramas/` con su fuente `.mmd`

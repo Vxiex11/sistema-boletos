@@ -34,37 +34,51 @@ export function StateBlock({ kind = 'empty', icon, title, children, action }) {
   );
 }
 
+const NOTICE_ICON = { error: 'alert', warn: 'alert', ok: 'shield' };
+
+/** Aviso con filete lateral. kind: error | warn | ok | (neutro). */
 export function Notice({ kind, icon, children }) {
   return (
     <div className={`notice ${kind ? `notice--${kind}` : ''}`} role={kind === 'error' ? 'alert' : undefined}>
-      <Icon name={icon || (kind === 'lime' ? 'shield' : kind ? 'alert' : 'info')} />
+      <Icon name={icon || NOTICE_ICON[kind] || 'info'} />
       <div>{children}</div>
     </div>
   );
 }
 
-export function TagLine({ children, as: As = 'span', className = '' }) {
-  return <As className={`tag-line ${className}`}>{children}</As>;
-}
-
-const ESTADO_PILL = {
-  ACTIVO: 'lime',
-  PUBLICADO: 'lime',
-  PAGADA: 'lime',
-  DISPONIBLE: 'lime',
-  USADO: 'amber',
-  PENDIENTE: 'amber',
-  BORRADOR: 'amber',
-  BLOQUEADO: 'amber',
-  CANCELADO: 'red',
-  RECHAZADA: 'red',
-  VENDIDO: 'red',
-  REVOCADO: 'red',
+const ESTADO = {
+  ACTIVO: ['ok', 'Activo'],
+  PUBLICADO: ['ok', 'Publicado'],
+  PAGADA: ['ok', 'Pagada'],
+  DISPONIBLE: ['ok', 'Disponible'],
+  USADO: ['off', 'Usado'],
+  PENDIENTE: ['warn', 'Pendiente'],
+  BORRADOR: ['warn', 'Borrador'],
+  BLOQUEADO: ['warn', 'Apartado'],
+  CANCELADO: ['bad', 'Cancelado'],
+  RECHAZADA: ['bad', 'Rechazada'],
+  VENDIDO: ['bad', 'Vendido'],
+  REVOCADO: ['bad', 'Revocado'],
 };
 
-export function EstadoPill({ estado, children }) {
-  const tone = ESTADO_PILL[String(estado || '').toUpperCase()];
-  return <span className={`pill ${tone ? `pill--${tone}` : ''}`}>{children || estado}</span>;
+/** Estado como texto de color con un cuadrito tipo butaca (en lugar de pastillas). */
+export function Estado({ estado, tone, children }) {
+  const [t, label] = ESTADO[String(estado || '').toUpperCase()] || [tone, estado];
+  return <span className={`estado ${tone || t ? `estado--${tone || t}` : ''}`}>{children || label}</span>;
+}
+
+/** Cifras de ancho fijo para la fuente de cartel (evita que el contador "baile"). */
+export function Digits({ value, className = '' }) {
+  const s = String(value);
+  return (
+    <span className={`digits ${className}`} aria-hidden="true">
+      {s.split('').map((c, i) => (
+        <span key={i} className={/\d/.test(c) ? undefined : 'sep'}>
+          {c}
+        </span>
+      ))}
+    </span>
+  );
 }
 
 export function Modal({ children, onClose, labelledBy }) {

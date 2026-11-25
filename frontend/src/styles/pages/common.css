@@ -1,41 +1,59 @@
 .page-title {
-  font-size: clamp(2rem, 4.4vw, 3.1rem);
-  font-weight: 750;
-  letter-spacing: -0.03em;
+  font-size: clamp(2.75rem, 5.6vw, 4.5rem);
 }
 
 .section-title {
-  font-size: clamp(1.25rem, 2.2vw, 1.6rem);
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+}
+
+.lead {
+  font-size: 1.12rem;
+  color: var(--text-2);
+  max-width: 60ch;
 }
 
 .back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 18px;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  text-decoration: none;
-}
-
-.back-link svg {
-  width: 16px;
-  height: 16px;
+  display: inline-block;
+  margin-bottom: 20px;
+  color: var(--text-2);
+  font-size: 0.95rem;
 }
 
 .back-link:hover {
   color: var(--text);
 }
 
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: var(--r-btn);
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
 .icon-btn--sm {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
 }
 
 .icon-btn--sm svg {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
 }
 
 .icon-btn:disabled {
@@ -55,35 +73,23 @@
   border-width: 3.5px;
 }
 
-.zone-dot {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  margin-right: 8px;
-  vertical-align: 1px;
-}
-
-/* Hero compartido (cartelera, cómo funciona) */
+/* Hero de la cartelera y de cómo funciona */
 .hero {
   display: grid;
   gap: 18px;
-  padding: clamp(8px, 3vw, 32px) 0 clamp(36px, 6vw, 64px);
-  max-width: 920px;
+  padding: clamp(8px, 2vw, 24px) 0 clamp(32px, 5vw, 56px);
+  max-width: 980px;
 }
 
 .hero__title {
-  font-size: clamp(2.5rem, 6.4vw, 5.25rem);
-  line-height: 0.98;
-  letter-spacing: -0.038em;
-  word-spacing: 0.04em;
-  font-weight: 760;
-  font-stretch: 94%;
+  font-size: clamp(3rem, 8vw, 6.5rem);
+  line-height: 0.88;
+  color: var(--tinta);
 }
 
 .hero__lead {
-  font-size: clamp(1.02rem, 1.6vw, 1.2rem);
-  color: var(--muted);
+  font-size: clamp(1.06rem, 1.5vw, 1.25rem);
+  color: var(--text-2);
   max-width: 58ch;
 }
 
@@ -91,28 +97,35 @@
 
 .auth-page {
   display: grid;
-  grid-template-columns: minmax(0, 460px) minmax(0, 380px);
+  grid-template-columns: minmax(0, 440px) minmax(0, 400px);
   justify-content: center;
   align-items: start;
-  gap: clamp(24px, 5vw, 64px);
+  gap: clamp(32px, 6vw, 96px);
 }
 
 .auth-card {
   display: grid;
   gap: 24px;
-  padding: clamp(22px, 4vw, 36px);
-  border-radius: var(--r-xl);
+}
+
+.auth-card h1 {
+  font-size: clamp(2.75rem, 5vw, 3.75rem);
 }
 
 .auth-switch {
-  text-align: center;
-  font-size: 0.92rem;
+  font-size: 0.98rem;
+  color: var(--text-2);
 }
 
 .auth-aside {
   display: grid;
-  gap: 18px;
-  padding-top: 12px;
+  gap: 16px;
+  padding: 24px 0 0;
+  border-top: 3px solid var(--telon);
+}
+
+.auth-aside h2 {
+  font-size: 1.75rem;
 }
 
 .auth-aside__list {
@@ -120,35 +133,27 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 18px;
 }
 
 .auth-aside__list li {
   display: grid;
-  gap: 4px;
-  padding-left: 18px;
-  border-left: 2px solid var(--border);
-}
-
-.auth-aside__list li:first-child {
-  border-left-color: var(--lime);
+  gap: 2px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
 }
 
 .auth-aside__list strong {
-  font-size: 0.98rem;
+  font-size: 1rem;
 }
 
 .auth-aside__list span {
-  color: var(--muted);
-  font-size: 0.9rem;
+  color: var(--text-2);
+  font-size: 0.94rem;
 }
 
 @media (max-width: 860px) {
   .auth-page {
     grid-template-columns: minmax(0, 1fr);
     max-width: calc(520px + 2 * var(--gutter));
-  }
-  .auth-aside {
-    padding-top: 0;
   }
 }

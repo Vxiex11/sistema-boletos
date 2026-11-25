@@ -224,18 +224,3 @@ export function Icon({ name, size, className, title, ...rest }) {
     </svg>
   );
 }
-
-/** Marca: un boleto con perforación. */
-export function BrandMark({ className }) {
-  return (
-    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="#1B2533" />
-      <path
-        d="M7 10a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a3 3 0 0 0 0 6v3a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-3a3 3 0 0 0 0-6z"
-        fill="#C6F135"
-      />
-      <path d="M19.5 9.5v13" stroke="#0A0E14" strokeWidth="1.6" strokeDasharray="1.8 1.8" />
-      <path d="M10.5 13.5h5M10.5 16h4M10.5 18.5h5" stroke="#0A0E14" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
-  );
-}

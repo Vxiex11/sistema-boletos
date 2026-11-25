@@ -2,7 +2,7 @@
  * RF-43 Mapa interactivo · RF-44/45 Bloqueo temporal con lock_token firmado ·
  * RF-46 Integridad del mapa (HMAC por conexión) · RF-47 Actualizaciones en vivo (WebSocket).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { bloquearAsientos, getEvento, liberarAsientos } from '../api/catalog.js';
@@ -10,40 +10,47 @@ import { errorMessage } from '../api/client.js';
 import { Icon } from '../components/Icons.jsx';
 import SeatMap from '../components/SeatMap.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { Button, Notice, StateBlock, TagLine } from '../components/ui.jsx';
+import { Button, Digits, Estado, Notice, StateBlock } from '../components/ui.jsx';
 import { useAsync } from '../hooks/useAsync.js';
 import { useNow } from '../hooks/useNow.js';
 import { useSeatFeed } from '../hooks/useSeatFeed.js';
 import { clearCheckout, decodeLockToken, loadCheckout, lockExpiryMs, saveCheckout } from '../lib/checkout.js';
-import { formatCountdown, formatDateLong, formatMoney } from '../lib/format.js';
+import { formatCountdown, formatMoney, formatWhen, zoneLabel } from '../lib/format.js';
 
 const MAX_SEATS = 6;
 
-function IntegrityBadge({ status, stats }) {
+/** RF-46/47: estado del mapa en vivo como una línea de texto discreta. */
+function IntegrityLine({ status, stats }) {
   const live = status === 'live';
   return (
-    <div className="integrity" aria-live="polite">
-      <span className={`pill ${live ? 'pill--lime' : status === 'unavailable' ? '' : 'pill--amber'}`}>
-        <span className={`dot ${live ? 'dot--live' : ''}`} />
-        {live ? 'En vivo' : status === 'unavailable' ? 'Sin tiempo real' : status === 'connecting' ? 'Conectando' : 'Reconectando'}
+    <p className={`integrity ${live ? 'integrity--live' : ''}`} aria-live="polite">
+      <Icon name={stats.rejected > 0 ? 'shieldOff' : 'shield'} />
+      <span>
+        {live ? (
+          <>
+            Integridad verificada: {stats.verified} {stats.verified === 1 ? 'actualización firmada' : 'actualizaciones firmadas'} con HMAC
+          </>
+        ) : status === 'unavailable' ? (
+          'Sin actualizaciones en vivo. Recarga la página para ver los cambios.'
+        ) : status === 'connecting' ? (
+          'Conectando con el mapa en vivo…'
+        ) : (
+          'Se perdió la conexión en vivo. Reconectando…'
+        )}
+        {stats.rejected > 0 && (
+          <span className="bad-text" title={stats.lastReason || ''}>
+            {' '}
+            {stats.rejected} {stats.rejected === 1 ? 'mensaje rechazado' : 'mensajes rechazados'} porque su firma no coincidía.
+          </span>
+        )}
       </span>
-      {live && (
-        <span className="pill pill--lime" title="Cada actualización del mapa se verifica con HMAC-SHA256 antes de pintarse">
-          <Icon name="shield" /> Integridad verificada · {stats.verified}
-        </span>
-      )}
-      {stats.rejected > 0 && (
-        <span className="pill pill--red" title={stats.lastReason || ''}>
-          <Icon name="shieldOff" /> {stats.rejected} {stats.rejected === 1 ? 'mensaje rechazado' : 'mensajes rechazados'}
-        </span>
-      )}
-    </div>
+    </p>
   );
 }
 
 function Legend() {
   return (
-    <ul className="legend" aria-label="Simbología">
+    <ul className="legend" aria-label="Simbología del mapa">
       <li>
         <span className="seat seat--legend" /> Disponible
       </li>
@@ -51,10 +58,10 @@ function Legend() {
         <span className="seat seat--legend seat--selected" /> Tu selección
       </li>
       <li>
-        <span className="seat seat--legend seat--mine" /> Apartados por ti
+        <span className="seat seat--legend seat--selected seat--mine" /> Apartado por ti
       </li>
       <li>
-        <span className="seat seat--legend seat--bloqueado" /> Apartado
+        <span className="seat seat--legend seat--bloqueado" /> Apartado por otra persona
       </li>
       <li>
         <span className="seat seat--legend seat--vendido" /> Vendido
@@ -62,6 +69,9 @@ function Legend() {
     </ul>
   );
 }
+
+const seatName = (fila, numero) => `${fila}-${numero}`;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export default function Evento() {
   const { id } = useParams();
@@ -175,10 +185,10 @@ export default function Evento() {
       setLock(lockData);
       setSelected(new Set());
       saveCheckout({ lock: lockData, evento: { id: evento.id, nombre: evento.nombre, fecha: evento.fecha, hora_inicio: evento.hora_inicio, hora_fin: evento.hora_fin } });
-      toast.ok('Asientos apartados. Tienes unos minutos para pagar.');
+      toast.ok(`Apartaste ${plural(lockData.asientos.length, 'asiento', 'asientos')}. Tienes ${Math.round(lockData.ttl_seconds / 60)} minutos para pagar.`);
     } catch (err) {
       if (err.status === 409) {
-        toast.error('Uno de esos asientos acaba de ser apartado. Elige otros.');
+        toast.error('Alguien apartó uno de esos asientos antes que tú. Elige otros y vuelve a apartar.');
         reload();
       } else toast.error(errorMessage(err));
       lockingRef.current = new Set(); // en éxito se conserva: los ecos por WS pueden llegar después de la respuesta
@@ -201,11 +211,18 @@ export default function Evento() {
     }
   };
 
+  // En pantallas angostas el mapa se desplaza a lo ancho: se abre centrado en el pasillo.
+  const scrollRef = useRef(null);
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (el && el.scrollWidth > el.clientWidth) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+  }, [evento?.id, asientos.length]);
+
   if (loading && !data) {
     return (
       <main className="page">
-        <div className="skeleton" style={{ height: 120, marginBottom: 24 }} />
-        <div className="skeleton" style={{ height: 420 }} />
+        <div className="placeholder" style={{ height: 120, marginBottom: 24 }} />
+        <div className="placeholder" style={{ height: 420 }} />
       </main>
     );
   }
@@ -215,17 +232,17 @@ export default function Evento() {
       <main className="page page--narrow">
         <StateBlock
           kind="error"
-          title={error?.status === 404 ? 'Este evento no existe' : 'No pudimos cargar el evento'}
+          title={error?.status === 404 ? 'Esta función no existe' : 'No pudimos cargar la función'}
           action={
             <div className="row" style={{ justifyContent: 'center' }}>
               <Link className="btn" to="/">
-                <Icon name="arrowLeft" /> Cartelera
+                Volver a la cartelera
               </Link>
               {error?.status !== 404 && <Button onClick={reload}>Reintentar</Button>}
             </div>
           }
         >
-          {error ? errorMessage(error) : 'El servicio no devolvió datos del evento.'}
+          {error ? `${errorMessage(error)}.` : 'El servicio no devolvió datos de la función.'} {error?.status === 404 ? 'Puede que la hayan cancelado; revisa la cartelera.' : 'Vuelve a intentarlo en unos segundos.'}
         </StateBlock>
       </main>
     );
@@ -234,140 +251,140 @@ export default function Evento() {
   const lockTotal = lock?.total_centavos ?? (lock?.asientos || []).reduce((s, a) => s + (a.precio_centavos || 0), 0);
   const lockPayload = decodeLockToken(lock?.lock_token);
   const ttlTotal = lock?.ttl_seconds || 600;
+  const lockSeats = lock?.asientos || [];
+  const compact = (lock ? lockSeats : selectedSeats).map((s) => seatName(s.fila, s.numero)).join(', ');
 
   return (
     <main className="page evento">
       <Link to="/" className="back-link">
-        <Icon name="arrowLeft" /> Cartelera
+        Volver a la cartelera
       </Link>
       <header className="evento__head">
-        <div className="stack stack--sm">
-          <TagLine>Evento</TagLine>
-          <h1 className="evento__title">{evento.nombre}</h1>
-          <p className="evento__when">
-            <span>
-              <Icon name="calendar" /> {formatDateLong(evento.fecha)}
-            </span>
-            <span>
-              <Icon name="clock" /> {evento.hora_inicio}–{evento.hora_fin}
-            </span>
+        <h1 className="evento__title">{evento.nombre}</h1>
+        <p className="evento__when">{formatWhen(evento.fecha, evento.hora_inicio, evento.hora_fin)}</p>
+        {evento.descripcion && <p className="evento__desc">{evento.descripcion}</p>}
+        {evento.estado && evento.estado !== 'PUBLICADO' && (
+          <p>
+            <Estado estado={evento.estado} />
           </p>
-          {evento.descripcion && <p className="muted evento__desc">{evento.descripcion}</p>}
-        </div>
-        {evento.estado && evento.estado !== 'PUBLICADO' && <span className="pill pill--red">{evento.estado}</span>}
+        )}
       </header>
 
       <div className="evento__grid">
-        <section className="map-card card" aria-labelledby="mapa-titulo">
-          <div className="map-card__bar">
-            <h2 id="mapa-titulo" className="visually-hidden">
-              Mapa del auditorio
-            </h2>
-            <IntegrityBadge status={status} stats={stats} />
-            <Legend />
-          </div>
-          <div className="map-scroll">
+        <section className="map" aria-labelledby="mapa-titulo">
+          <h2 id="mapa-titulo" className="visually-hidden">
+            Mapa del auditorio
+          </h2>
+          <div className="map-scroll" ref={scrollRef}>
             <SeatMap zonas={zonas} asientos={asientos} estados={estados} selected={selected} mine={mine} onToggle={toggle} locked={!!lock || busy} />
+          </div>
+          <div className="map__foot">
+            <p className="map__hint">Desliza el mapa hacia los lados para ver todos los asientos.</p>
+            <Legend />
+            <IntegrityLine status={status} stats={stats} />
           </div>
         </section>
 
-        <aside className={`sel-panel card ${lock ? 'sel-panel--locked' : ''}`} aria-live="polite">
+        <aside className={`sel ${lock ? 'sel--locked' : ''}`} aria-live="polite" aria-label="Tu selección">
           {lock ? (
-            <div className="stack">
-              <div className="row row--between">
-                <span className="pill pill--amber">
-                  <Icon name="lock" /> Apartados
-                </span>
-                <span className="countdown mono" aria-label={`Quedan ${formatCountdown(secondsLeft)}`}>
-                  {formatCountdown(secondsLeft)}
-                </span>
+            <div className="sel__inner">
+              <div className="sel__head">
+                <h2 className="sel__title">Asientos apartados</h2>
+                <p className="sel__timer" aria-label={`Quedan ${formatCountdown(secondsLeft)} para pagar`}>
+                  <Digits value={formatCountdown(secondsLeft)} className={secondsLeft < 60 ? 'bad-text' : ''} />
+                  <span>para pagar</span>
+                </p>
               </div>
-              <div className="bar bar--amber" aria-hidden="true">
+              <div className="bar bar--oro" aria-hidden="true">
                 <span style={{ width: `${Math.min(100, (secondsLeft / ttlTotal) * 100)}%` }} />
               </div>
-              <ul className="sel-list">
-                {(lock.asientos || []).map((a) => (
+              <p className="sel__compact">
+                {plural(lockSeats.length, 'asiento', 'asientos')}: {compact}
+              </p>
+              <ul className="sel__list">
+                {lockSeats.map((a) => (
                   <li key={a.id}>
                     <span>
-                      <strong>
-                        {a.fila}-{a.numero}
-                      </strong>{' '}
-                      <span className="muted">{a.zona}</span>
+                      {zoneLabel(a.zona)}, fila {a.fila}, asiento {a.numero}
                     </span>
-                    <span className="mono">{formatMoney(a.precio_centavos)}</span>
+                    <span className="num">{formatMoney(a.precio_centavos)}</span>
                   </li>
                 ))}
               </ul>
-              <div className="sel-total">
+              <p className="sel__total">
                 <span>Total</span>
-                <strong>{formatMoney(lockTotal)}</strong>
+                <strong className="num">{formatMoney(lockTotal)}</strong>
+              </p>
+              <div className="sel__actions">
+                <Button variant="primary" size="lg" block onClick={() => navigate('/checkout')}>
+                  Continuar al pago
+                </Button>
+                <Button variant="ghost" block onClick={liberar} loading={busy}>
+                  Liberar asientos
+                </Button>
               </div>
-              <Button variant="primary" size="lg" block onClick={() => navigate('/checkout')}>
-                Continuar al pago <Icon name="arrowRight" />
-              </Button>
-              <Button variant="ghost" block onClick={liberar} loading={busy}>
-                Liberar asientos
-              </Button>
-              <p className="sel-note">
-                Comprobante <code>lock_token</code> firmado con HMAC-SHA256 por el servidor
+              <p className="sel__note">
+                El servidor firmó tu apartado con HMAC-SHA256
                 {lockPayload?.jti ? (
                   <>
                     {' '}
-                    · jti <code>{String(lockPayload.jti).slice(0, 8)}</code>
+                    (comprobante <code>{String(lockPayload.jti).slice(0, 8)}</code>)
                   </>
                 ) : null}
-                . Nadie más puede apartar estos asientos mientras corre el tiempo.
+                . Nadie más puede tomar estos asientos mientras corre el tiempo.
               </p>
             </div>
           ) : (
-            <div className="stack">
-              <div className="row row--between">
-                <h3>Tu selección</h3>
-                <span className="mono muted">
-                  {selected.size}/{MAX_SEATS}
+            <div className="sel__inner">
+              <div className="sel__head">
+                <h2 className="sel__title">Tu selección</h2>
+                <span className="muted num">
+                  {selected.size} de {MAX_SEATS}
                 </span>
               </div>
               {selectedSeats.length === 0 ? (
-                <p className="muted sel-empty">Toca un asiento disponible del mapa para elegirlo. Puedes apartar hasta {MAX_SEATS}.</p>
+                <p className="sel__empty">Toca un asiento libre en el mapa para elegirlo. Puedes apartar hasta {MAX_SEATS} por compra.</p>
               ) : (
-                <ul className="sel-list">
-                  {selectedSeats.map((s) => {
-                    const z = zonaIndex.get(String(s.zona_id));
-                    return (
-                      <li key={s.id}>
-                        <span>
-                          <span className="zone-dot" style={{ background: z?.color }} />
-                          <strong>
-                            {s.fila}-{s.numero}
-                          </strong>{' '}
-                          <span className="muted">{z?.nombre}</span>
-                        </span>
-                        <span className="row" style={{ gap: 6 }}>
-                          <span className="mono">{formatMoney(z?.precio_centavos)}</span>
-                          <button className="icon-btn icon-btn--sm" onClick={() => toggle(s)} aria-label={`Quitar asiento ${s.fila}-${s.numero}`}>
-                            <Icon name="x" />
-                          </button>
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-              {selectedSeats.length > 0 && (
-                <div className="sel-total">
-                  <span>Estimado</span>
-                  <strong>{formatMoney(estimate)}</strong>
-                </div>
+                <>
+                  <p className="sel__compact">{compact}</p>
+                  <ul className="sel__list">
+                    {selectedSeats.map((s) => {
+                      const z = zonaIndex.get(String(s.zona_id));
+                      return (
+                        <li key={s.id}>
+                          <span>
+                            {zoneLabel(z?.nombre)}, fila {s.fila}, asiento {s.numero}
+                          </span>
+                          <span className="sel__price">
+                            <span className="num">{formatMoney(z?.precio_centavos)}</span>
+                            <button className="link-btn link-btn--quiet" onClick={() => toggle(s)} aria-label={`Quitar el asiento ${seatName(s.fila, s.numero)}`}>
+                              Quitar
+                            </button>
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <p className="sel__total">
+                    <span>Total estimado</span>
+                    <strong className="num">{formatMoney(estimate)}</strong>
+                  </p>
+                </>
               )}
               {!canBuy ? (
-                <Notice>Tu rol ({role}) no puede comprar boletos. Usa una cuenta de comprador.</Notice>
+                <Notice>Tu cuenta es de {role}; solo los compradores pueden apartar asientos. Entra con una cuenta de comprador.</Notice>
               ) : (
-                <Button variant="primary" size="lg" block disabled={selectedSeats.length === 0 || evento.estado === 'CANCELADO'} loading={busy} onClick={apartar}>
-                  <Icon name="lock" />
-                  {isAuthenticated ? 'Apartar asientos' : 'Inicia sesión para apartar'}
-                </Button>
+                <div className="sel__actions">
+                  <Button variant="primary" size="lg" block disabled={selectedSeats.length === 0 || evento.estado === 'CANCELADO'} loading={busy} onClick={apartar}>
+                    {!isAuthenticated
+                      ? 'Inicia sesión para apartar'
+                      : selectedSeats.length === 0
+                        ? 'Apartar asientos'
+                        : `Apartar ${plural(selectedSeats.length, 'asiento', 'asientos')}`}
+                  </Button>
+                </div>
               )}
-              <p className="sel-note">El precio final lo calcula el servidor con las tarifas oficiales de cada zona; el navegador nunca fija el total.</p>
+              <p className="sel__note">El total final lo calcula el servidor con la tarifa oficial de cada zona; el navegador no puede cambiarlo.</p>
             </div>
           )}
         </aside>

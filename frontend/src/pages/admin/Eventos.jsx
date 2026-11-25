@@ -1,13 +1,13 @@
-/** RF-41: alta de eventos con zonas y precios, publicación y cancelación. */
+/** RF-41: alta de eventos con zonas y precios, edición de datos generales, publicación y cancelación. */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { cancelarEvento, crearEvento, listEventos, publicarEvento } from '../../api/catalog.js';
+import { actualizarEvento, cancelarEvento, crearEvento, listEventos, publicarEvento } from '../../api/catalog.js';
 import { asList, errorMessage } from '../../api/client.js';
 import { Icon } from '../../components/Icons.jsx';
 import { useToast } from '../../components/Toast.jsx';
-import { Button, EstadoPill, Modal, Notice, StateBlock } from '../../components/ui.jsx';
+import { Button, Estado, Modal, Notice, StateBlock } from '../../components/ui.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
-import { formatMoney } from '../../lib/format.js';
+import { formatMoney, formatShortDate } from '../../lib/format.js';
 
 /** "A-F" → [A..F]; "A,B,C" → [A,B,C]; "AA-AC" no se soporta (se toma literal). */
 export function parseFilas(text) {
@@ -23,8 +23,8 @@ export function parseFilas(text) {
   return [...new Set(out)];
 }
 
-// Lima, ámbar y rojo ya significan selección / apartado / vendido en el mapa: las zonas usan otros tonos.
-const ZONE_COLORS = ['#5CC8FF', '#B78CFF', '#FF8A5C', '#4FD1A5', '#F28FD0'];
+// Color de referencia de cada zona (lo guarda el catálogo). Tonos derivados de la paleta.
+const ZONE_COLORS = ['#74203F', '#B98A2E', '#6B5A60', '#4E1229', '#8C6722'];
 const blankZone = (i) => ({ nombre: '', precio: '', color: ZONE_COLORS[i % ZONE_COLORS.length], filas: '', asientos: '' });
 
 function in14Days() {
@@ -32,8 +32,23 @@ function in14Days() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function NuevoEvento({ onClose, onCreated }) {
-  const [f, setF] = useState({ nombre: '', descripcion: '', fecha: in14Days(), hora_inicio: '19:00', hora_fin: '22:00' });
+const GENERAL = ['nombre', 'descripcion', 'fecha', 'hora_inicio', 'hora_fin'];
+const hhmm = (v) => String(v || '').slice(0, 5);
+
+/**
+ * Formulario de evento. Sin `evento` crea uno nuevo (con zonas); con `evento` edita solo los datos generales
+ * (PUT /api/eventos/{id}): zonas, precios y asientos no se pueden cambiar después de crearlo.
+ */
+function EventoForm({ evento, onClose, onSaved }) {
+  const editing = !!evento;
+  const initial = useMemo(
+    () =>
+      editing
+        ? { nombre: evento.nombre || '', descripcion: evento.descripcion || '', fecha: evento.fecha || '', hora_inicio: hhmm(evento.hora_inicio), hora_fin: hhmm(evento.hora_fin) }
+        : { nombre: '', descripcion: '', fecha: in14Days(), hora_inicio: '19:00', hora_fin: '22:00' },
+    [editing, evento],
+  );
+  const [f, setF] = useState(initial);
   const [zonas, setZonas] = useState([{ nombre: 'General', precio: '200', color: ZONE_COLORS[0], filas: 'A-H', asientos: '12' }]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -53,85 +68,110 @@ function NuevoEvento({ onClose, onCreated }) {
   );
   const capacidad = parsed.reduce((s, z) => s + (z.filas.length * (z.asientos_por_fila || 0) || 0), 0);
   const zonesOk = parsed.length > 0 && parsed.every((z) => z.nombre && z.precio_centavos >= 0 && Number.isFinite(z.precio_centavos) && z.filas.length && z.asientos_por_fila > 0 && z.asientos_por_fila <= 60);
-  const valid = f.nombre.trim().length >= 2 && f.fecha && f.hora_inicio && f.hora_fin && zonesOk;
+
+  // En edición solo se envían los campos que cambiaron (si hay boletos vendidos, M2 rechaza cambiar fecha u horario).
+  const changes = useMemo(() => {
+    if (!editing) return null;
+    const out = {};
+    for (const k of GENERAL) {
+      const next = k === 'nombre' || k === 'descripcion' ? f[k].trim() : f[k];
+      if (next !== (k === 'nombre' || k === 'descripcion' ? initial[k].trim() : initial[k])) out[k] = next;
+    }
+    return out;
+  }, [editing, f, initial]);
+  const changed = editing && Object.keys(changes).length > 0;
+  const generalOk = f.nombre.trim().length >= (editing ? 3 : 2) && f.fecha && f.hora_inicio && f.hora_fin;
+  const valid = editing ? generalOk && changed : generalOk && zonesOk;
 
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      await crearEvento({ ...f, nombre: f.nombre.trim(), descripcion: f.descripcion.trim(), zonas: parsed });
-      onCreated();
+      if (editing) await actualizarEvento(evento.id, changes);
+      else await crearEvento({ ...f, nombre: f.nombre.trim(), descripcion: f.descripcion.trim(), zonas: parsed });
+      onSaved(f.nombre.trim());
     } catch (err) {
-      setError(errorMessage(err));
+      setError(
+        err.status === 409 && editing
+          ? `${errorMessage(err)}. Puedes cambiar el nombre y la descripción; para mover la fecha, cancela la función y crea otra.`
+          : `${errorMessage(err)}.`,
+      );
     } finally {
       setBusy(false);
     }
   };
 
+  const titleId = editing ? 'ee-title' : 'ne-title';
   return (
-    <Modal onClose={onClose} labelledBy="ne-title">
+    <Modal onClose={onClose} labelledBy={titleId}>
       <form className="form" onSubmit={submit}>
-        <h3 id="ne-title">Nuevo evento</h3>
-        <div className="field">
-          <label htmlFor="ne-nombre">Nombre</label>
-          <input id="ne-nombre" className="input" value={f.nombre} onChange={set('nombre')} placeholder="Noche de Jazz ESCOM" />
+        <div className="stack stack--sm">
+          <h2 id={titleId}>{editing ? 'Editar evento' : 'Nuevo evento'}</h2>
+          {editing && <p className="muted">Cambia los datos generales. Las zonas, los precios y los asientos quedan como se crearon.</p>}
         </div>
         <div className="field">
-          <label htmlFor="ne-desc">Descripción</label>
-          <input id="ne-desc" className="input" value={f.descripcion} onChange={set('descripcion')} />
+          <label htmlFor="ev-nombre">Nombre</label>
+          <input id="ev-nombre" className="input" value={f.nombre} onChange={set('nombre')} placeholder="Noche de Jazz ESCOM" />
+        </div>
+        <div className="field">
+          <label htmlFor="ev-desc">Descripción</label>
+          <textarea id="ev-desc" className="textarea textarea--prose" rows={2} value={f.descripcion} onChange={set('descripcion')} />
         </div>
         <div className="form-row">
           <div className="field">
-            <label htmlFor="ne-fecha">Fecha</label>
-            <input id="ne-fecha" className="input" type="date" value={f.fecha} onChange={set('fecha')} />
+            <label htmlFor="ev-fecha">Fecha</label>
+            <input id="ev-fecha" className="input" type="date" value={f.fecha} onChange={set('fecha')} />
           </div>
           <div className="field">
-            <label htmlFor="ne-hi">Inicio</label>
-            <input id="ne-hi" className="input" type="time" value={f.hora_inicio} onChange={set('hora_inicio')} />
+            <label htmlFor="ev-hi">Inicio</label>
+            <input id="ev-hi" className="input" type="time" value={f.hora_inicio} onChange={set('hora_inicio')} />
           </div>
           <div className="field">
-            <label htmlFor="ne-hf">Fin</label>
-            <input id="ne-hf" className="input" type="time" value={f.hora_fin} onChange={set('hora_fin')} />
+            <label htmlFor="ev-hf">Fin</label>
+            <input id="ev-hf" className="input" type="time" value={f.hora_fin} onChange={set('hora_fin')} />
           </div>
         </div>
-        <div className="stack stack--sm">
-          <div className="row row--between">
-            <span className="field__label">Zonas</span>
-            <span className="mono faint">{capacidad} asientos</span>
-          </div>
-          <div className="zone-editor zone-editor--head" aria-hidden="true">
-            <span>Color</span>
-            <span>Nombre</span>
-            <span>Precio $</span>
-            <span>Filas</span>
-            <span>Asientos/fila</span>
-            <span />
-          </div>
-          {zonas.map((z, i) => (
-            <div key={i} className="zone-editor">
-              <input type="color" className="zone-editor__color" value={z.color} onChange={setZ(i, 'color')} aria-label="Color de la zona" />
-              <input className="input" placeholder="Nombre" value={z.nombre} onChange={setZ(i, 'nombre')} aria-label="Nombre de la zona" />
-              <input className="input input--mono" placeholder="Precio $" inputMode="decimal" value={z.precio} onChange={setZ(i, 'precio')} aria-label="Precio en pesos" />
-              <input className="input input--mono" placeholder="Filas A-F" value={z.filas} onChange={setZ(i, 'filas')} aria-label="Filas" />
-              <input className="input input--mono" placeholder="Asientos/fila" inputMode="numeric" value={z.asientos} onChange={setZ(i, 'asientos')} aria-label="Asientos por fila" />
-              <button type="button" className="icon-btn" disabled={zonas.length === 1} onClick={() => setZonas((zs) => zs.filter((_, j) => j !== i))} aria-label="Quitar zona">
-                <Icon name="trash" />
+        {!editing && (
+          <fieldset className="zones">
+            <legend className="field__label">
+              Zonas <span className="muted num">({capacidad} asientos en total)</span>
+            </legend>
+            <div className="zone-editor zone-editor--head" aria-hidden="true">
+              <span>Color</span>
+              <span>Nombre</span>
+              <span>Precio en pesos</span>
+              <span>Filas</span>
+              <span>Asientos por fila</span>
+              <span />
+            </div>
+            {zonas.map((z, i) => (
+              <div key={i} className="zone-editor">
+                <input type="color" className="zone-editor__color" value={z.color} onChange={setZ(i, 'color')} aria-label="Color de la zona" />
+                <input className="input" placeholder="Nombre" value={z.nombre} onChange={setZ(i, 'nombre')} aria-label="Nombre de la zona" />
+                <input className="input num" placeholder="Precio" inputMode="decimal" value={z.precio} onChange={setZ(i, 'precio')} aria-label="Precio en pesos" />
+                <input className="input" placeholder="A-F" value={z.filas} onChange={setZ(i, 'filas')} aria-label="Filas" />
+                <input className="input num" placeholder="12" inputMode="numeric" value={z.asientos} onChange={setZ(i, 'asientos')} aria-label="Asientos por fila" />
+                <button type="button" className="icon-btn" disabled={zonas.length === 1} onClick={() => setZonas((zs) => zs.filter((_, j) => j !== i))} aria-label="Quitar zona">
+                  <Icon name="trash" />
+                </button>
+              </div>
+            ))}
+            <div>
+              <button type="button" className="link-btn" onClick={() => setZonas((zs) => [...zs, blankZone(zs.length)])}>
+                Agregar zona
               </button>
             </div>
-          ))}
-          <Button type="button" size="sm" variant="ghost" onClick={() => setZonas((zs) => [...zs, blankZone(zs.length)])}>
-            <Icon name="plus" /> Agregar zona
-          </Button>
-          <span className="field__hint">Filas como rango (A-F) o lista (A, B, C). Precio en pesos; se guarda en centavos.</span>
-        </div>
+            <span className="field__hint">Escribe las filas como rango (A-F) o como lista (A, B, C). El precio se guarda en centavos.</span>
+          </fieldset>
+        )}
         {error && <Notice kind="error">{error}</Notice>}
-        <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <div className="form-actions">
           <Button type="button" variant="ghost" onClick={onClose}>
-            Cancelar
+            {editing ? 'Descartar cambios' : 'Cancelar'}
           </Button>
           <Button variant="primary" loading={busy} disabled={!valid}>
-            Crear como borrador
+            {editing ? 'Guardar cambios' : 'Crear como borrador'}
           </Button>
         </div>
       </form>
@@ -142,7 +182,7 @@ function NuevoEvento({ onClose, onCreated }) {
 export default function Eventos() {
   const toast = useToast();
   const { data, error, loading, reload } = useAsync(() => listEventos({ todos: true }), []);
-  const [creating, setCreating] = useState(false);
+  const [form, setForm] = useState(null); // null | { evento?: {...} }
   const [pending, setPending] = useState(null);
   const eventos = asList(data, 'eventos');
 
@@ -161,31 +201,40 @@ export default function Eventos() {
 
   return (
     <div className="stack">
-      <div className="row row--between">
-        <p className="muted">Los eventos nacen como borrador; publícalos para que aparezcan en la cartelera.</p>
-        <Button variant="primary" onClick={() => setCreating(true)}>
+      <div className="admin-bar">
+        <p className="muted">Los eventos nacen como borrador. Publícalos para que aparezcan en la cartelera.</p>
+        <Button variant="primary" onClick={() => setForm({})}>
           <Icon name="plus" /> Nuevo evento
         </Button>
       </div>
       {loading && !data ? (
-        <div className="skeleton" style={{ height: 200 }} />
+        <div className="placeholder" style={{ height: 200 }} />
       ) : error && !data ? (
         <StateBlock kind="error" title="No pudimos cargar los eventos" action={<Button onClick={reload}>Reintentar</Button>}>
-          {errorMessage(error)}
+          {errorMessage(error)}.
         </StateBlock>
       ) : eventos.length === 0 ? (
-        <StateBlock icon="calendar" title="Todavía no hay eventos" action={<Button variant="primary" onClick={() => setCreating(true)}>Crear el primero</Button>} />
+        <StateBlock icon="calendar" title="Todavía no hay eventos" action={<Button variant="primary" onClick={() => setForm({})}>Crear el primero</Button>}>
+          Crea un evento con sus zonas y precios; quedará como borrador hasta que lo publiques.
+        </StateBlock>
       ) : (
         <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
-                <th>Evento</th>
-                <th>Fecha</th>
-                <th>Estado</th>
-                <th>Ocupación</th>
-                <th>Desde</th>
-                <th aria-label="Acciones" />
+                <th scope="col">Evento</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Horario</th>
+                <th scope="col">Estado</th>
+                <th scope="col" className="num-cell">
+                  Vendidos
+                </th>
+                <th scope="col" className="num-cell">
+                  Desde
+                </th>
+                <th scope="col">
+                  <span className="visually-hidden">Acciones</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -196,29 +245,38 @@ export default function Eventos() {
                       <strong>{e.nombre}</strong>
                     </Link>
                   </td>
-                  <td className="mono">
-                    {e.fecha} {e.hora_inicio}
+                  <td className="num">{formatShortDate(e.fecha)}</td>
+                  <td className="num">
+                    {e.hora_inicio} a {e.hora_fin}
                   </td>
                   <td>
-                    <EstadoPill estado={e.estado} />
+                    <Estado estado={e.estado} />
                   </td>
-                  <td className="mono">{e.capacidad != null ? `${(e.capacidad || 0) - (e.disponibles ?? 0)}/${e.capacidad}` : '—'}</td>
-                  <td className="mono">{formatMoney(e.precio_desde)}</td>
-                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                    {e.estado === 'BORRADOR' && (
-                      <Button size="sm" variant="primary" loading={pending === e.id} onClick={() => act(e, publicarEvento, `“${e.nombre}” publicado.`)}>
-                        Publicar
-                      </Button>
-                    )}{' '}
+                  <td className="num num-cell">{e.capacidad != null ? `${(e.capacidad || 0) - (e.disponibles ?? 0)} de ${e.capacidad}` : '—'}</td>
+                  <td className="num num-cell">{formatMoney(e.precio_desde)}</td>
+                  <td className="actions">
                     {e.estado !== 'CANCELADO' && (
-                      <Button
-                        size="sm"
-                        variant="danger"
+                      <button type="button" className="link-btn" disabled={pending === e.id} onClick={() => setForm({ evento: e })} aria-label={`Editar ${e.nombre}`}>
+                        Editar
+                      </button>
+                    )}
+                    {e.estado === 'BORRADOR' && (
+                      <button type="button" className="link-btn" disabled={pending === e.id} onClick={() => act(e, publicarEvento, `Publicaste “${e.nombre}”. Ya aparece en la cartelera.`)}>
+                        Publicar
+                      </button>
+                    )}
+                    {e.estado !== 'CANCELADO' && (
+                      <button
+                        type="button"
+                        className="link-btn link-btn--danger"
                         disabled={pending === e.id}
-                        onClick={() => window.confirm(`¿Cancelar “${e.nombre}”? Ya no se podrán comprar boletos.`) && act(e, cancelarEvento, `“${e.nombre}” cancelado.`)}
+                        onClick={() =>
+                          window.confirm(`¿Cancelar “${e.nombre}”? Ya no se podrán comprar boletos para esta función.`) &&
+                          act(e, cancelarEvento, `Cancelaste “${e.nombre}”. Ya no se venden boletos.`)
+                        }
                       >
                         Cancelar
-                      </Button>
+                      </button>
                     )}
                   </td>
                 </tr>
@@ -227,12 +285,14 @@ export default function Eventos() {
           </table>
         </div>
       )}
-      {creating && (
-        <NuevoEvento
-          onClose={() => setCreating(false)}
-          onCreated={() => {
-            setCreating(false);
-            toast.ok('Evento creado como borrador.');
+      {form && (
+        <EventoForm
+          evento={form.evento}
+          onClose={() => setForm(null)}
+          onSaved={(nombre) => {
+            const editing = !!form.evento;
+            setForm(null);
+            toast.ok(editing ? `Guardaste los cambios de “${nombre}”.` : `Creaste “${nombre}” como borrador.`);
             reload();
           }}
         />

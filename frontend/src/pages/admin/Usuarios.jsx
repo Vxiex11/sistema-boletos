@@ -6,7 +6,7 @@ import { asList, errorMessage } from '../../api/client.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import { Icon } from '../../components/Icons.jsx';
 import { useToast } from '../../components/Toast.jsx';
-import { Button, Modal, Notice, StateBlock } from '../../components/ui.jsx';
+import { Button, Estado, Modal, Notice, StateBlock } from '../../components/ui.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { ROLE_LABEL } from '../../lib/format.js';
 
@@ -35,7 +35,7 @@ function NuevoUsuario({ onClose, onCreated }) {
   return (
     <Modal onClose={onClose} labelledBy="nu-title">
       <form className="form" onSubmit={submit}>
-        <h3 id="nu-title">Nuevo usuario</h3>
+        <h2 id="nu-title">Nuevo usuario</h2>
         <div className="field">
           <label htmlFor="nu-nombre">Nombre</label>
           <input id="nu-nombre" className="input" value={f.nombre} onChange={set('nombre')} />
@@ -66,7 +66,7 @@ function NuevoUsuario({ onClose, onCreated }) {
           </select>
         </div>
         {error && <Notice kind="error">{error}</Notice>}
-        <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <div className="form-actions">
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancelar
           </Button>
@@ -107,30 +107,34 @@ export default function Usuarios() {
 
   return (
     <div className="stack">
-      <div className="row row--between">
+      <div className="admin-bar">
         <input className="input admin-search" placeholder="Buscar por nombre, correo o rol" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar usuarios" />
         <Button variant="primary" onClick={() => setCreating(true)}>
           <Icon name="plus" /> Nuevo usuario
         </Button>
       </div>
       {loading && !data ? (
-        <div className="skeleton" style={{ height: 240 }} />
+        <div className="placeholder" style={{ height: 240 }} />
       ) : error && !data ? (
         <StateBlock kind="error" title="No pudimos cargar los usuarios" action={<Button onClick={reload}>Reintentar</Button>}>
-          {errorMessage(error)}
+          {errorMessage(error)}.
         </StateBlock>
       ) : filtered.length === 0 ? (
-        <StateBlock icon="users" title={q ? 'Sin coincidencias' : 'No hay usuarios'} />
+        <StateBlock icon="users" title={q ? 'Ningún usuario coincide' : 'No hay usuarios'}>
+          {q ? 'Prueba con otra parte del nombre o del correo.' : 'Crea el primero con el botón Nuevo usuario.'}
+        </StateBlock>
       ) : (
         <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
-                <th>Nombre</th>
-                <th>Correo</th>
-                <th>Rol</th>
-                <th>Estado</th>
-                <th aria-label="Acciones" />
+                <th scope="col">Nombre</th>
+                <th scope="col">Correo</th>
+                <th scope="col">Rol</th>
+                <th scope="col">Estado</th>
+                <th scope="col">
+                  <span className="visually-hidden">Acciones</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -141,9 +145,9 @@ export default function Usuarios() {
                   <tr key={u.id} className={activo ? '' : 'is-muted'}>
                     <td>
                       <strong>{u.nombre}</strong>
-                      {self && <span className="pill" style={{ marginLeft: 8 }}>tú</span>}
+                      {self && <span className="muted"> (tú)</span>}
                     </td>
-                    <td className="mono">{u.email}</td>
+                    <td className="break">{u.email}</td>
                     <td>
                       <select
                         className="select select--sm"
@@ -160,23 +164,23 @@ export default function Usuarios() {
                       </select>
                     </td>
                     <td>
-                      <span className={`pill ${activo ? 'pill--lime' : 'pill--red'}`}>{activo ? 'Activo' : 'Inactivo'}</span>
+                      <Estado tone={activo ? 'ok' : 'bad'}>{activo ? 'Activo' : 'Inactivo'}</Estado>
                     </td>
-                    <td style={{ textAlign: 'right' }}>
+                    <td className="actions">
                       {!self &&
                         (activo ? (
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            loading={pending === u.id}
-                            onClick={() => window.confirm(`¿Desactivar a ${u.nombre}? Se cerrarán todas sus sesiones.`) && patch(u, { activo: false }, `${u.nombre} desactivado y sus sesiones revocadas.`)}
+                          <button
+                            type="button"
+                            className="link-btn link-btn--danger"
+                            disabled={pending === u.id}
+                            onClick={() => window.confirm(`¿Desactivar a ${u.nombre}? Se cerrarán todas sus sesiones.`) && patch(u, { activo: false }, `Desactivaste a ${u.nombre} y cerraste sus sesiones.`)}
                           >
                             Desactivar
-                          </Button>
+                          </button>
                         ) : (
-                          <Button size="sm" loading={pending === u.id} onClick={() => patch(u, { activo: true }, `${u.nombre} reactivado.`)}>
+                          <button type="button" className="link-btn" disabled={pending === u.id} onClick={() => patch(u, { activo: true }, `Reactivaste a ${u.nombre}.`)}>
                             Reactivar
-                          </Button>
+                          </button>
                         ))}
                     </td>
                   </tr>
@@ -191,7 +195,7 @@ export default function Usuarios() {
           onClose={() => setCreating(false)}
           onCreated={() => {
             setCreating(false);
-            toast.ok('Usuario creado.');
+            toast.ok('Creaste el usuario.');
             reload();
           }}
         />

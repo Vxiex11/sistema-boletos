@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { errorMessage } from '../api/client.js';
-import { Button, Notice, TagLine } from '../components/ui.jsx';
+import { Button, Notice } from '../components/ui.jsx';
 import AuthAside from './AuthAside.jsx';
 
 export function homeFor(role) {
@@ -41,11 +41,11 @@ export default function Login() {
         err.status === 401
           ? 'Correo o contraseña incorrectos.'
           : err.status === 423
-            ? 'Cuenta bloqueada por demasiados intentos fallidos. Intenta de nuevo en 15 minutos.'
+            ? 'Bloqueamos la cuenta por demasiados intentos fallidos. Vuelve a intentarlo en 15 minutos.'
             : err.status === 403
-              ? 'Esta cuenta está desactivada. Contacta a un administrador.'
+              ? 'Esta cuenta está desactivada. Pide a la administración que la reactive.'
               : errorMessage(err);
-      setError({ msg, kind: err.status === 423 ? 'amber' : 'error' });
+      setError({ msg, kind: err.status === 423 ? 'warn' : 'error' });
     } finally {
       setLoading(false);
     }
@@ -53,11 +53,10 @@ export default function Login() {
 
   return (
     <main className="page auth-page">
-      <section className="auth-card card">
+      <section className="auth-card">
         <div className="stack stack--sm">
-          <TagLine>Acceso</TagLine>
-          <h2>Inicia sesión</h2>
-          <p className="muted">Entra para apartar asientos, pagar y ver tus boletos.</p>
+          <h1>Inicia sesión</h1>
+          <p className="muted">Entra con tu correo para apartar asientos, pagar y ver tus boletos.</p>
         </div>
         <form className="form" onSubmit={onSubmit} noValidate>
           <div className="field">
@@ -73,7 +72,7 @@ export default function Login() {
             Iniciar sesión
           </Button>
         </form>
-        <p className="muted auth-switch">
+        <p className="auth-switch">
           ¿Primera vez? <Link to={`/registro${next ? `?next=${encodeURIComponent(next)}` : ''}`}>Crea tu cuenta</Link>
         </p>
       </section>

@@ -142,6 +142,20 @@ llama a M4 con timeout de 5 s). Revisa el saldo de la suscripción antes.
 > Cada despliegue nuevo empieza con datos vacíos (+ datos demo con `DEMO_SEED=1`) y **secretos nuevos**: nueva CA,
 > nuevas llaves de firma. Los boletos emitidos en un despliegue anterior ya no verifican. Es lo esperado.
 
+### Stripe Sandbox real (RF-29 a RF-31)
+
+Sin llaves, M3 corre en modo simulado: firma el webhook con el mismo esquema de Stripe y todo el flujo funciona.
+Para mostrarle al jurado el Payment Element real de Stripe:
+
+1. Crea una cuenta en stripe.com y deja activado **Modo de prueba** (no se cobra nada).
+2. En *Desarrolladores → Claves de API* copia `pk_test_...` y `sk_test_...`.
+3. En *Desarrolladores → Webhooks* agrega el endpoint `https://<URL del gateway>/api/pagos/webhook` con los eventos
+   `payment_intent.succeeded` y `payment_intent.payment_failed`, y copia su secreto `whsec_...`.
+4. Ponlos en `infra/terraform/terraform.tfvars` (`stripe_secret_key`, `stripe_publishable_key`, `stripe_webhook_secret`)
+   y vuelve a correr `scripts/azure-up.sh`. En local: en `.env` / `.env.dev`, y para que Stripe alcance tu máquina usa
+   `stripe listen --forward-to localhost:8080/api/pagos/webhook` (Stripe CLI), que te da su propio `whsec_...`.
+5. Paga con la tarjeta de prueba `4242 4242 4242 4242`, cualquier fecha futura y cualquier CVC; `4000 0000 0000 0002` se rechaza.
+
 ## 4. Quitar todo
 
 ```bash

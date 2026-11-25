@@ -2,7 +2,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useOnline } from '../hooks/useNow.js';
 import { ROLE_LABEL } from '../lib/format.js';
-import { BrandMark, Icon } from './Icons.jsx';
+import { Icon } from './Icons.jsx';
 
 /** Navegación según rol (RF-05): cada rol ve solo lo que puede usar. */
 function navFor(role) {
@@ -11,7 +11,7 @@ function navFor(role) {
   const escaner = { to: '/staff/escaner', label: 'Escáner', short: 'Escáner', icon: 'scan' };
   const aforo = { to: '/staff/aforo', label: 'Aforo', short: 'Aforo', icon: 'gauge' };
   const admin = { to: '/admin', label: 'Administración', short: 'Admin', icon: 'settings' };
-  const guia = { to: '/como-funciona', label: 'Cómo funciona', short: 'Guía', icon: 'book' };
+  const guia = { to: '/como-funciona', label: 'Cómo funciona', short: 'Cómo funciona', icon: 'book' };
   const entrar = { to: '/login', label: 'Iniciar sesión', short: 'Entrar', icon: 'user', mobileOnly: true };
   switch (role) {
     case 'admin':
@@ -41,10 +41,8 @@ function Header() {
   return (
     <header className="header">
       <div className="header__inner">
-        <Link to="/" className="brand" aria-label="Boletos Seguros, inicio">
-          <BrandMark className="brand__mark" />
-          <span>Boletos Seguros</span>
-          <span className="brand__sub">ESCOM·Cripto 2</span>
+        <Link to="/" className="brand" aria-label="Taquilla ESCOM, ir a la cartelera">
+          Taquilla ESCOM
         </Link>
         <nav className="nav" aria-label="Principal">
           {items.map((i) => (
@@ -56,16 +54,16 @@ function Header() {
         <div className="header__right">
           {isAuthenticated ? (
             <>
-              <span className="user-chip" title={user?.email}>
-                <span className="user-chip__name">{user?.nombre || user?.email}</span>
-                <span className="user-chip__role">{ROLE_LABEL[role] || role}</span>
+              <span className="who" title={user?.email}>
+                <span className="who__name">{user?.nombre || user?.email}</span>
+                {String(ROLE_LABEL[role] || role).toLowerCase() !== String(user?.nombre || '').toLowerCase() && <span className="who__role">{ROLE_LABEL[role] || role}</span>}
               </span>
-              <button className="icon-btn" onClick={onLogout} title="Cerrar sesión" aria-label="Cerrar sesión">
-                <Icon name="logout" />
+              <button className="header-link" onClick={onLogout}>
+                Cerrar sesión
               </button>
             </>
           ) : onAuthPage ? null : (
-            <Link to="/login" className="btn btn--sm btn--primary">
+            <Link to="/login" className="header-link header-link--solid">
               Iniciar sesión
             </Link>
           )}
@@ -95,11 +93,13 @@ export default function Layout() {
   const { expired, dismissExpired } = useAuth();
   const location = useLocation();
   const fullBleed = location.pathname.startsWith('/staff/escaner');
+  // Escáner y aforo se usan en la puerta, con poca luz: modo oscuro.
+  const staff = location.pathname.startsWith('/staff/');
 
   return (
-    <div className={`app ${fullBleed ? 'app--bleed' : ''}`}>
+    <div className={`app ${staff ? 'app--staff' : ''} ${fullBleed ? 'app--bleed' : ''}`}>
       <Header />
-      {!online && <div className="net-banner">Sin conexión — tus boletos siguen disponibles desde la copia cifrada local</div>}
+      {!online && <div className="net-banner">Estás sin conexión. Tus boletos siguen disponibles desde la copia cifrada de este dispositivo.</div>}
       {expired && (
         <div className="net-banner" role="alert">
           Tu sesión terminó. <Link to="/login" onClick={dismissExpired}>Inicia sesión de nuevo</Link>
@@ -109,10 +109,8 @@ export default function Layout() {
       {!fullBleed && (
         <footer className="footer">
           <div className="footer__inner">
-            <span>Sistema Seguro de Emisión y Validación de Boletos Digitales</span>
-            <span>
-              Criptografía 2 · ESCOM-IPN · <Link to="/como-funciona">cómo funciona</Link>
-            </span>
+            <span>Criptografía 2, ESCOM-IPN</span>
+            <Link to="/como-funciona">Cómo funciona</Link>
           </div>
         </footer>
       )}

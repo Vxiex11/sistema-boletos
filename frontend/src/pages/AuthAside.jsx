@@ -1,14 +1,12 @@
-import { TagLine } from '../components/ui.jsx';
-
 /** Panel lateral de las páginas de acceso: qué protege la cuenta (RF-02, RF-03, RF-07). */
 export default function AuthAside() {
   return (
-    <aside className="auth-aside" aria-label="Cómo se protege tu cuenta">
-      <TagLine>Tu cuenta</TagLine>
+    <aside className="auth-aside" aria-labelledby="aside-title">
+      <h2 id="aside-title">Cómo se protege tu cuenta</h2>
       <ul className="auth-aside__list">
         <li>
           <strong>Contraseña con Argon2id</strong>
-          <span>El servidor guarda un hash con 64 MiB de memoria por intento: adivinarla por fuerza bruta es carísimo.</span>
+          <span>El servidor guarda solo un hash que cuesta 64 MiB de memoria por intento, así que adivinarla por fuerza bruta resulta carísimo.</span>
         </li>
         <li>
           <strong>Sesión de 15 minutos</strong>

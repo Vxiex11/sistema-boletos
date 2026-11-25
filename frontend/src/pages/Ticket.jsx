@@ -11,13 +11,12 @@ import { getOfflineProfile } from '../api/session.js';
 import { ellipsize } from '../crypto/encoding.js';
 import { decodeJws } from '../crypto/jws.js';
 import { QR_WINDOW_SECONDS, generateDynamicQr, msUntilNextWindow } from '../crypto/qr.js';
-import { Icon } from '../components/Icons.jsx';
 import QrCanvas from '../components/QrCanvas.jsx';
-import { Button, EstadoPill, Notice, StateBlock } from '../components/ui.jsx';
+import { Button, Digits, Notice, StateBlock } from '../components/ui.jsx';
 import { clockOffsetMs, nowMs } from '../lib/clock.js';
-import { formatDateLong, formatTime } from '../lib/format.js';
+import { folio, formatTime, formatWhen, zoneLabel } from '../lib/format.js';
 import { getQrSession, loadCachedTickets, syncTickets, ticketView } from '../lib/walletSync.js';
-import { SignatureBadge, useVerifications } from './Wallet.jsx';
+import { SignatureStamp, useVerifications } from './Wallet.jsx';
 
 /** Rota el QR justo en el cambio de ventana (no con un intervalo fijo que se desfasaría). */
 function useDynamicQr({ session, ticket, active }) {
@@ -56,7 +55,7 @@ function useDynamicQr({ session, ticket, active }) {
   return { qr, error };
 }
 
-/** Contador suave (rAF) de los segundos restantes de la ventana. */
+/** Contador suave (rAF) de los segundos restantes de la ventana, con barra bajo el QR. */
 function WindowCountdown({ w }) {
   const barRef = useRef(null);
   const [secs, setSecs] = useState(QR_WINDOW_SECONDS);
@@ -80,20 +79,19 @@ function WindowCountdown({ w }) {
   }, []);
   return (
     <div className="qr-timer">
-      <div className="qr-timer__row">
-        <span className={`qr-timer__num mono ${secs <= 3 ? 'is-low' : ''}`} aria-live="off">
-          {secs}
-          <small>s</small>
-        </span>
-        <div className="qr-timer__meta">
-          <span>El código cambia en {secs} s</span>
-          <span className="mono faint">
-            ventana {w} · {clock}
-          </span>
-        </div>
-      </div>
       <div className="qr-timer__bar" aria-hidden="true">
         <span ref={barRef} />
+      </div>
+      <div className="qr-timer__row">
+        <span className={`qr-timer__num ${secs <= 3 ? 'is-low' : ''}`} aria-hidden="true">
+          <Digits value={String(secs).padStart(2, '0')} />
+        </span>
+        <p className="qr-timer__text">
+          <span>El código cambia en {secs} s</span>
+          <span className="qr-timer__meta">
+            <span className="num">{clock}</span>, ventana <span className="mono">{w}</span>
+          </span>
+        </p>
       </div>
     </div>
   );
@@ -110,6 +108,8 @@ export default function Ticket() {
   const [session, setSession] = useState(null);
   const [sessionError, setSessionError] = useState(null);
   const [flip, setFlip] = useState(false);
+  // En escritorio hay espacio al lado del boleto: los detalles criptográficos empiezan abiertos.
+  const [detailsOpen, setDetailsOpen] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(min-width: 900px)').matches);
 
   useEffect(() => {
     if (!userId) return;
@@ -186,8 +186,8 @@ export default function Ticket() {
   }
   if (loading && !ticket) {
     return (
-      <main className="page page--narrow">
-        <div className="skeleton" style={{ height: 620, borderRadius: 28 }} />
+      <main className="page ticket-page">
+        <div className="placeholder" style={{ height: 640, maxWidth: 440 }} />
       </main>
     );
   }
@@ -195,7 +195,7 @@ export default function Ticket() {
     return (
       <main className="page page--narrow">
         <StateBlock kind="error" title="No encontramos este boleto" action={<Link className="btn" to="/wallet">Volver a mis boletos</Link>}>
-          {errorMessage(loadError)}
+          {errorMessage(loadError)}. Sincroniza Mis boletos y ábrelo de nuevo desde la lista.
         </StateBlock>
       </main>
     );
@@ -203,134 +203,142 @@ export default function Ticket() {
 
   const v = ticketView(ticket, decoded?.payload);
   const sessionExpired = session && Number(session.exp) * 1000 < nowMs();
+  const holder = profile.nombre || profile.email;
 
   return (
-    <main className="page page--narrow ticket-page">
+    <main className="page ticket-page">
       <Link to="/wallet" className="back-link">
-        <Icon name="arrowLeft" /> Mis boletos
+        Volver a mis boletos
       </Link>
 
-      <article className={`pass ${!active ? 'pass--inactive' : ''}`} aria-label={`Boleto para ${v.evento}`}>
-        <header className="pass__head">
-          <div className="row row--between" style={{ alignItems: 'flex-start' }}>
-            <span className="pass__brand mono">BOLETO DIGITAL</span>
-            <EstadoPill estado={estado} />
-          </div>
-          <h1 className="pass__event">{v.evento}</h1>
-          <p className="pass__when">
-            {formatDateLong(v.fecha)} · {v.inicio} h
-          </p>
-        </header>
-
-        <div className="pass__seat">
-          <div>
-            <span>Zona</span>
-            <strong>{v.zona}</strong>
-          </div>
-          <div>
-            <span>Fila</span>
-            <strong>{v.fila}</strong>
-          </div>
-          <div>
-            <span>Asiento</span>
-            <strong>{v.numero}</strong>
-          </div>
-        </div>
-
-        <div className="pass__perf" aria-hidden="true" />
-
-        <div className="pass__qr-zone">
-          {estado !== 'ACTIVO' ? (
-            <div className="qr-shield qr-shield--void">
-              <div className="qr-placeholder" />
-              <span className="void-stamp">{estado === 'USADO' ? 'Ya ingresó' : estado}</span>
+      <div className="ticket-layout">
+        <article className={`ticket ${!active ? 'ticket--inactive' : ''}`} aria-label={`Boleto para ${v.evento}, fila ${v.fila}, asiento ${v.numero}`}>
+          <div className="ticket__body">
+            <div className="ticket__top">
+              <span className="ticket__brand">Taquilla ESCOM</span>
             </div>
-          ) : verification && !verification.valid && !verification.error ? (
-            <Notice kind="error" icon="shieldOff">
-              La firma de este boleto no es válida ({verification.reason}). No lo presentes en la entrada y contacta a soporte.
-            </Notice>
-          ) : sessionError && !session ? (
-            <div className="stack" style={{ width: '100%' }}>
-              <Notice kind="amber" icon="wifiOff">
-                No pudimos preparar el QR dinámico: {errorMessage(sessionError)}. La primera vez en este dispositivo necesitas conexión.
-              </Notice>
-              {isAuthenticated && <Button onClick={() => loadSession(true)}>Reintentar</Button>}
-            </div>
-          ) : !qr ? (
-            <div className="qr-shield">
-              <div className="qr-placeholder skeleton" />
-            </div>
-          ) : (
-            <>
-              <div className={`qr-shield ${flip ? 'is-flipping' : ''}`}>
-                <QrCanvas value={qr.content} size={320} label={`Código QR del boleto, ventana ${qr.w}`} />
-                <div className="qr-sweep" aria-hidden="true" />
-                <div className="qr-watermark" aria-hidden="true">
-                  <span>{profile.nombre || profile.email}</span>
-                </div>
+            <h1 className="ticket__event">{v.evento}</h1>
+            <p className="ticket__when">{formatWhen(v.fecha, v.inicio)}</p>
+            <p className="ticket__venue">Auditorio de ESCOM-IPN</p>
+            <dl className="ticket__seat">
+              <div className="ticket__zone">
+                <dt>Zona</dt>
+                <dd>{zoneLabel(v.zona)}</dd>
               </div>
-              <WindowCountdown w={qr.w} />
-            </>
-          )}
-          {sessionExpired && <Notice kind="amber">La sesión del QR venció. Conéctate para renovarla.</Notice>}
-          {qrError && <Notice kind="error">{errorMessage(qrError)}</Notice>}
-        </div>
+              <div>
+                <dt>Fila</dt>
+                <dd>{v.fila}</dd>
+              </div>
+              <div>
+                <dt>Asiento</dt>
+                <dd>{v.numero}</dd>
+              </div>
+            </dl>
+            {estado === 'ACTIVO' && <SignatureStamp result={verification} className="ticket__stamp" />}
+          </div>
 
-        <footer className="pass__foot">
-          <SignatureBadge result={verification} />
-          {session?.source === 'cache' && <span className="pill">QR generado sin red</span>}
-        </footer>
-      </article>
-
-      <p className="ticket-hint muted">
-        Muestra este código en la entrada. Una captura de pantalla deja de servir en menos de 30 segundos: el código lleva un sello que cambia cada {QR_WINDOW_SECONDS} s.
-      </p>
-
-      <details className="disclosure">
-        <summary>Detalles criptográficos</summary>
-        <div>
-          <dl className="kv">
-            <dt>Boleto (jti)</dt>
-            <dd>{ticket.ticket_id}</dd>
-            <dt>Algoritmo</dt>
-            <dd>
-              {decoded?.header?.alg} · {decoded?.header?.typ}
-            </dd>
-            <dt>kid emisor</dt>
-            <dd>{ellipsize(decoded?.header?.kid, 16, 8)}</dd>
-            <dt>payload_hash</dt>
-            <dd>{verification?.payloadHash || '…'}</dd>
-            <dt>Emisor → audiencia</dt>
-            <dd>
-              {decoded?.payload?.iss} → {decoded?.payload?.aud}
-            </dd>
-            <dt>Titular (sub)</dt>
-            <dd>{ellipsize(decoded?.payload?.sub, 16, 8)}</dd>
-            {session && (
+          <div className="ticket__talon">
+            {estado !== 'ACTIVO' ? (
+              <div className="qr-shield qr-shield--void">
+                <div className="qr-placeholder" />
+                <span className="void-stamp">{estado === 'USADO' ? 'Ya ingresó' : zoneLabel(estado)}</span>
+              </div>
+            ) : verification && !verification.valid && !verification.error ? (
+              <Notice kind="error" icon="shieldOff">
+                La firma de este boleto no es válida ({verification.reason}). No lo presentes en la entrada; escribe a la taquilla para revisarlo.
+              </Notice>
+            ) : sessionError && !session ? (
+              <div className="stack" style={{ width: '100%' }}>
+                <Notice kind="warn" icon="wifiOff">
+                  No pudimos preparar el código: {errorMessage(sessionError)}. La primera vez en este dispositivo necesitas conexión.
+                </Notice>
+                {isAuthenticated && <Button onClick={() => loadSession(true)}>Reintentar</Button>}
+              </div>
+            ) : !qr ? (
+              <div className="qr-shield">
+                <div className="qr-placeholder" />
+              </div>
+            ) : (
               <>
-                <dt>Sesión QR</dt>
+                <div className={`qr-shield ${flip ? 'is-flipping' : ''}`}>
+                  <QrCanvas value={qr.content} size={320} label={`Código QR del boleto, ventana ${qr.w}`} />
+                  <div className="qr-sweep" aria-hidden="true" />
+                  <div className="qr-watermark" aria-hidden="true">
+                    <span>{holder}</span>
+                  </div>
+                </div>
+                <WindowCountdown w={qr.w} />
+              </>
+            )}
+            {sessionExpired && <Notice kind="warn">La sesión del código venció. Conéctate a internet para renovarla.</Notice>}
+            {qrError && <Notice kind="error">{errorMessage(qrError)}</Notice>}
+            <p className="ticket__holder">
+              <span>
+                Titular: <strong>{holder}</strong>
+              </span>
+              <span>
+                Folio <span className="mono">{folio(ticket.ticket_id)}</span>
+              </span>
+            </p>
+          </div>
+        </article>
+
+        <aside className="ticket-side">
+          <section className="stack stack--sm">
+            <h2 className="ticket-side__title">En la entrada</h2>
+            <p>
+              Sube el brillo y muestra este código al personal de la puerta. El código cambia cada {QR_WINDOW_SECONDS} segundos, así que una captura de pantalla deja de servir en menos de medio minuto.
+            </p>
+            {session?.source === 'cache' && <p className="muted">Este código se generó sin conexión con la llave de sesión guardada en tu teléfono; la puerta lo valida igual.</p>}
+          </section>
+
+          <details className="fold" open={detailsOpen} onToggle={(e) => setDetailsOpen(e.currentTarget.open)}>
+            <summary>Detalles criptográficos</summary>
+            <div className="fold__body">
+              <dl className="kv">
+                <dt>Boleto (jti)</dt>
+                <dd className="mono">{ticket.ticket_id}</dd>
+                <dt>Algoritmo</dt>
                 <dd>
-                  {session.session_id} · vence {formatTime(Number(session.exp) * 1000)}
+                  {decoded?.header?.alg}, tipo {decoded?.header?.typ}
                 </dd>
-              </>
-            )}
-            {qr && (
-              <>
-                <dt>Ventana w</dt>
-                <dd>{qr.w}</dd>
-                <dt>MAC (HMAC-SHA256)</dt>
-                <dd>{qr.mac}</dd>
-              </>
-            )}
-            {clockOffsetMs() !== 0 && (
-              <>
-                <dt>Ajuste de reloj</dt>
-                <dd>{(clockOffsetMs() / 1000).toFixed(1)} s respecto al servidor</dd>
-              </>
-            )}
-          </dl>
-        </div>
-      </details>
+                <dt>kid del emisor</dt>
+                <dd className="mono">{ellipsize(decoded?.header?.kid, 16, 8)}</dd>
+                <dt>payload_hash</dt>
+                <dd className="mono">{verification?.payloadHash || '…'}</dd>
+                <dt>Emisor</dt>
+                <dd className="mono">{decoded?.payload?.iss}</dd>
+                <dt>Audiencia</dt>
+                <dd className="mono">{decoded?.payload?.aud}</dd>
+                <dt>Titular (sub)</dt>
+                <dd className="mono">{ellipsize(decoded?.payload?.sub, 16, 8)}</dd>
+                {session && (
+                  <>
+                    <dt>Sesión del QR</dt>
+                    <dd>
+                      <span className="mono">{session.session_id}</span>, vence a las {formatTime(Number(session.exp) * 1000)}
+                    </dd>
+                  </>
+                )}
+                {qr && (
+                  <>
+                    <dt>Ventana w</dt>
+                    <dd className="mono">{qr.w}</dd>
+                    <dt>MAC (HMAC-SHA256)</dt>
+                    <dd className="mono">{qr.mac}</dd>
+                  </>
+                )}
+                {clockOffsetMs() !== 0 && (
+                  <>
+                    <dt>Ajuste de reloj</dt>
+                    <dd>{(clockOffsetMs() / 1000).toFixed(1)} s respecto al servidor</dd>
+                  </>
+                )}
+              </dl>
+            </div>
+          </details>
+        </aside>
+      </div>
     </main>
   );
 }

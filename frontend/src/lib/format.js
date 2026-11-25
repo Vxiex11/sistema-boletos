@@ -20,26 +20,67 @@ export function formatDateLong(fecha) {
 
 export function dateParts(fecha) {
   const d = parseLocalDate(fecha);
-  if (!d || Number.isNaN(d.getTime())) return { day: '—', month: '', weekday: '', year: '' };
+  if (!d || Number.isNaN(d.getTime())) return { day: '—', dayNum: '—', month: '', monthLong: '', weekday: '', weekdayLong: '', year: '' };
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   return {
     day: String(d.getDate()).padStart(2, '0'),
+    dayNum: String(d.getDate()),
     month: d.toLocaleDateString('es-MX', { month: 'short' }).replace('.', ''),
+    monthLong: cap(d.toLocaleDateString('es-MX', { month: 'long' })),
     weekday: d.toLocaleDateString('es-MX', { weekday: 'short' }).replace('.', ''),
+    weekdayLong: cap(d.toLocaleDateString('es-MX', { weekday: 'long' })),
     year: String(d.getFullYear()),
   };
+}
+
+/** "Martes 8 de diciembre" (con año solo si no es el actual). */
+export function formatDay(fecha) {
+  const d = parseLocalDate(fecha);
+  if (!d || Number.isNaN(d.getTime())) return fecha || '';
+  const p = dateParts(fecha);
+  const year = d.getFullYear() !== new Date().getFullYear() ? ` de ${p.year}` : '';
+  return `${p.weekdayLong} ${p.dayNum} de ${p.monthLong.toLowerCase()}${year}`;
+}
+
+/** "Martes 8 de diciembre, 19:00 a 22:00" */
+export function formatWhen(fecha, inicio, fin) {
+  const day = formatDay(fecha);
+  if (!inicio) return day;
+  return `${day}, ${inicio}${fin ? ` a ${fin}` : ''}`;
+}
+
+/** "8 dic" */
+export function formatShortDate(fecha) {
+  const p = dateParts(fecha);
+  return p.month ? `${p.dayNum} ${p.month}` : fecha || '';
+}
+
+/** Nombres de zona que llegan en mayúsculas ("BALCÓN") se muestran en tipo oración ("Balcón"). */
+export function zoneLabel(nombre) {
+  const s = String(nombre || '').trim();
+  if (!s) return '';
+  if (s !== s.toUpperCase()) return s;
+  const lower = s.toLocaleLowerCase('es-MX');
+  return lower.charAt(0).toLocaleUpperCase('es-MX') + lower.slice(1);
+}
+
+/** Folio corto y legible de un identificador (primeros 8 caracteres hexadecimales, en mayúsculas). */
+export function folio(id) {
+  const hex = String(id || '').replace(/[^0-9a-f]/gi, '');
+  return (hex || String(id || '')).slice(0, 8).toUpperCase();
 }
 
 export function formatDateTime(value) {
   if (value == null || value === '') return '—';
   const d = typeof value === 'number' ? new Date(value < 1e12 ? value * 1000 : value) : new Date(value);
   if (Number.isNaN(d.getTime())) return String(value);
-  return d.toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return d.toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 }
 
 export function formatTime(value) {
   const d = typeof value === 'number' ? new Date(value < 1e12 ? value * 1000 : value) : new Date(value);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 }
 
 /** Segundos → "mm:ss". */
@@ -67,4 +108,4 @@ export function relativeTime(ms) {
   return `hace ${Math.round(diff / 86400)} d`;
 }
 
-export const ROLE_LABEL = { buyer: 'Comprador', staff: 'Staff', admin: 'Admin', organizer: 'Organizador' };
+export const ROLE_LABEL = { buyer: 'Comprador', staff: 'Staff de acceso', admin: 'Administrador', organizer: 'Organizador' };

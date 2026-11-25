@@ -20,7 +20,7 @@ export default function QrCanvas({ value, size = 320, className, label }) {
       const modules = QRCode.create(value, { errorCorrectionLevel: 'L' }).modules.size + MARGIN * 2;
       const target = size * Math.min(3, window.devicePixelRatio || 1);
       const scale = Math.max(4, Math.ceil(target / modules));
-      QRCode.toCanvas(canvas, value, { errorCorrectionLevel: 'L', margin: MARGIN, scale, color: { dark: '#0A0E14', light: '#FFFFFF' } })
+      QRCode.toCanvas(canvas, value, { errorCorrectionLevel: 'L', margin: MARGIN, scale, color: { dark: '#1F1418', light: '#FFFFFF' } })
         .then(() => {
           // la librería fija width/height en px; el tamaño visual lo controla el CSS
           canvas.style.width = '100%';

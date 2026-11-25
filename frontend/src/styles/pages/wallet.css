@@ -1,291 +1,444 @@
-.wallet-sync {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.74rem;
+/* ---------- Boletos de papel: mostrador papel-2, boletos con muescas ---------- */
+
+.app:has(.wallet),
+.app:has(.ticket-page) {
+  background: var(--papel-2);
 }
 
-.wallet-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 16px;
+/* Muescas: cada esquina se recorta con un círculo de radio --tl/--tr/--bl/--br */
+.notched,
+.stub__body,
+.stub__talon,
+.ticket__body,
+.ticket__talon {
+  --tl: 0px;
+  --tr: 0px;
+  --bl: 0px;
+  --br: 0px;
+  -webkit-mask:
+    radial-gradient(circle at 0 0, transparent var(--tl), #000 calc(var(--tl) + 0.5px)) 0 0 / 51% 51% no-repeat,
+    radial-gradient(circle at 100% 0, transparent var(--tr), #000 calc(var(--tr) + 0.5px)) 100% 0 / 51% 51% no-repeat,
+    radial-gradient(circle at 0 100%, transparent var(--bl), #000 calc(var(--bl) + 0.5px)) 0 100% / 51% 51% no-repeat,
+    radial-gradient(circle at 100% 100%, transparent var(--br), #000 calc(var(--br) + 0.5px)) 100% 100% / 51% 51% no-repeat;
+  mask:
+    radial-gradient(circle at 0 0, transparent var(--tl), #000 calc(var(--tl) + 0.5px)) 0 0 / 51% 51% no-repeat,
+    radial-gradient(circle at 100% 0, transparent var(--tr), #000 calc(var(--tr) + 0.5px)) 100% 0 / 51% 51% no-repeat,
+    radial-gradient(circle at 0 100%, transparent var(--bl), #000 calc(var(--bl) + 0.5px)) 0 100% / 51% 51% no-repeat,
+    radial-gradient(circle at 100% 100%, transparent var(--br), #000 calc(var(--br) + 0.5px)) 100% 100% / 51% 51% no-repeat;
 }
 
-.wticket {
-  --notch: 16px;
-  position: relative;
-  display: grid;
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  text-decoration: none;
-  color: inherit;
-  overflow: hidden;
-  transition: border-color 0.2s, transform 0.25s var(--ease);
-}
+/* ---------- Sello "Firma verificada": tinta oro, ligeramente girado ---------- */
 
-.wticket::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 4px;
-  background: var(--lime);
-}
-
-.wticket:hover {
-  border-color: var(--border-strong);
-  transform: translateY(-2px);
-}
-
-.wticket--dim::before {
-  background: var(--amber);
-}
-
-.wticket--dim .wticket__main {
-  opacity: 0.72;
-}
-
-.wticket__main {
-  display: grid;
-  gap: 18px;
-  padding: 20px 20px 18px 24px;
-}
-
-.wticket__date {
-  font-size: 0.72rem;
-  color: var(--lime);
-  text-transform: capitalize;
-}
-
-.wticket__name {
-  font-size: 1.3rem;
-  letter-spacing: -0.02em;
-}
-
-.seat-facts {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr 1fr;
-  gap: 8px;
-}
-
-.seat-facts div {
-  display: grid;
+.stamp {
+  display: inline-grid;
+  justify-items: center;
   gap: 2px;
-  min-width: 0;
-}
-
-.seat-facts span {
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
-
-.seat-facts strong {
-  font-size: 1.35rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  padding: 7px 12px 6px;
+  border: 2px solid var(--oro);
+  outline: 1px solid var(--oro);
+  outline-offset: 2px;
+  border-radius: 3px;
+  color: var(--oro);
+  rotate: -5deg;
+  line-height: 1;
   white-space: nowrap;
 }
 
-.wticket__foot {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 14px 20px 14px 24px;
-  border-top: 2px dashed var(--border);
+.stamp__main {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.35rem;
+  /* brillo de hoja metálica */
+  background: linear-gradient(100deg, #b98a2e 20%, #e2c27f 48%, #b98a2e 72%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
-.wticket__foot::before,
-.wticket__foot::after {
-  content: '';
-  position: absolute;
-  top: calc(var(--notch) / -2 - 1px);
-  width: var(--notch);
-  height: var(--notch);
-  border-radius: 50%;
-  background: var(--bg);
-  border: 1px solid var(--border);
+.stamp__sub {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #e2c27f; /* oro aclarado: legible en tamaño pequeño sobre el telón */
 }
 
-.wticket__foot::before {
-  left: calc(var(--notch) / -2 - 1px);
+.stamp--sm {
+  padding: 5px 9px 4px;
 }
 
-.wticket__foot::after {
-  right: calc(var(--notch) / -2 - 1px);
+.stamp--sm .stamp__main {
+  font-size: 1.2rem;
 }
 
-.wticket__open {
+.stamp--sm .stamp__sub {
+  display: none;
+}
+
+.stamp--pending {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.wticket__open svg {
-  width: 16px;
-  height: 16px;
-  transition: transform 0.2s var(--ease);
-}
-
-.wticket:hover .wticket__open svg {
-  transform: translateX(3px);
-}
-
-/* ---------- Pase con QR dinámico ---------- */
-
-.ticket-page {
-  max-width: calc(440px + 2 * var(--gutter));
-}
-
-.pass {
-  --notch: 22px;
-  position: relative;
-  border-radius: var(--r-xl);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  overflow: hidden;
-}
-
-.pass__head {
-  display: grid;
   gap: 8px;
-  padding: 22px 24px 18px;
-  background: var(--surface-2);
+  rotate: none;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  font-size: 0.88rem;
+  color: inherit;
+  opacity: 0.85;
 }
 
-.pass__brand {
-  font-size: 0.68rem;
-  letter-spacing: 0.18em;
-  color: var(--lime);
+.stamp--pending .spinner {
+  border-color: currentColor;
+  border-top-color: transparent;
 }
 
-.pass__event {
-  font-size: clamp(1.6rem, 6vw, 2.1rem);
-  line-height: 1.02;
-  letter-spacing: -0.03em;
-  margin-top: 4px;
+.stamp--warn {
+  rotate: none;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  color: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
 }
 
-.pass__when {
-  color: var(--muted);
+.stamp--bad {
+  border-color: #ff8a80;
+  outline-color: #ff8a80;
+}
+
+.stamp--bad .stamp__main {
+  background: none;
+  color: #ffb4ab;
+}
+
+/* ---------- Lista de talones (wallet) ---------- */
+
+.wallet-sync {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
   font-size: 0.92rem;
 }
 
-.pass__when::first-letter {
-  text-transform: uppercase;
+.wallet__notices:empty {
+  display: none;
 }
 
-.pass__seat {
-  display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr;
-  gap: 8px;
-  padding: 18px 24px 20px;
-  background: var(--surface-2);
+.wallet__notices {
+  margin-bottom: 24px;
 }
 
-.pass__seat div {
+.stub-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
-  gap: 2px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 500px), 1fr));
+  gap: 22px 28px;
+}
+
+.stub {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px;
+  color: inherit;
+  text-decoration: none;
+  filter: drop-shadow(0 1px 1.5px rgba(31, 20, 24, 0.28));
+}
+
+.stub:hover {
+  text-decoration: none;
+}
+
+.stub:focus-visible {
+  outline-offset: 4px;
+}
+
+.stub__body {
+  --tl: 6px;
+  --bl: 6px;
+  --tr: 11px;
+  --br: 11px;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 18px 20px 18px 22px;
+  background: var(--telon);
+  color: #fff;
+}
+
+.stub__when {
+  font-size: 0.92rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.stub__name {
+  font-size: clamp(1.9rem, 3vw, 2.4rem);
+  line-height: 0.92;
+  overflow-wrap: anywhere;
+}
+
+.stub__zone {
+  font-weight: 700;
+}
+
+.stub__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 12px;
+}
+
+.stub__open {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: rgba(255, 255, 255, 0.55);
+}
+
+.stub:hover .stub__open {
+  text-decoration-color: #fff;
+}
+
+.stub__talon {
+  --tl: 11px;
+  --bl: 11px;
+  --tr: 6px;
+  --br: 6px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: center;
+  gap: 4px 6px;
+  padding: 16px 12px 14px 18px;
+  /* perforación: fila de agujeros sobre el borde izquierdo */
+  background:
+    radial-gradient(circle, var(--papel-2) 2.2px, transparent 2.7px) left 1px top 0 / 6px 11px repeat-y,
+    var(--papel);
+  text-align: center;
+}
+
+.stub__seat {
+  display: grid;
+  justify-items: center;
+}
+
+.stub__seat span {
+  font-size: 0.8rem;
+  color: var(--tinta-2);
+}
+
+.stub__seat strong {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 3.2rem;
+  line-height: 0.9;
+}
+
+.stub__folio {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  font-size: 0.72rem;
+  color: var(--tinta-2);
+}
+
+.stub--used .stub__body {
+  background: #e4dbde;
+  color: var(--tinta);
+}
+
+.stub--used .stub__when {
+  color: var(--tinta-2);
+}
+
+.stub--used .stub__open {
+  text-decoration-color: var(--campo);
+}
+
+.stub--used .stub__seat strong {
+  color: var(--tinta-2);
+}
+
+/* ---------- Boleto con QR dinámico ---------- */
+
+.ticket-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 440px) minmax(0, 520px);
+  gap: clamp(32px, 6vw, 80px);
+  align-items: start;
+}
+
+.ticket {
+  filter: drop-shadow(0 1px 2px rgba(31, 20, 24, 0.3));
+}
+
+.ticket__body {
+  --tl: 8px;
+  --tr: 8px;
+  --bl: 15px;
+  --br: 15px;
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 20px 24px 26px;
+  background: var(--telon);
+  color: #fff;
+}
+
+.ticket__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 14px;
+  font-size: 0.88rem;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.ticket__brand {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.25rem;
+  color: #fff;
+}
+
+.ticket__folio .mono {
+  color: #fff;
+  font-size: 0.88rem;
+}
+
+.ticket__event {
+  font-size: clamp(2.75rem, 11vw, 3.75rem);
+  line-height: 0.88;
+  overflow-wrap: anywhere;
+}
+
+.ticket__when {
+  margin-top: 8px;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.ticket__venue {
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.95rem;
+}
+
+.ticket__seat {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 2px 28px;
+  margin: 18px 0 0;
+}
+
+.ticket__seat div {
+  display: grid;
   min-width: 0;
 }
 
-.pass__seat span {
-  font-family: var(--font-mono);
-  font-size: 0.64rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
+.ticket__seat .ticket__zone {
+  grid-column: 1 / -1;
+  margin-bottom: 8px;
 }
 
-.pass__seat strong {
-  font-size: clamp(1.6rem, 7vw, 2.2rem);
-  font-weight: 760;
+.ticket__seat dt {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.ticket__seat dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 6.5rem;
+  line-height: 0.85;
+}
+
+.ticket__seat .ticket__zone dd {
+  font-size: 2rem;
   line-height: 1;
-  letter-spacing: -0.03em;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.pass__perf {
-  position: relative;
-  height: 0;
-  border-top: 2px dashed var(--border-strong);
-}
-
-.pass__perf::before,
-.pass__perf::after {
-  content: '';
+.ticket__stamp {
   position: absolute;
-  top: calc(var(--notch) / -2 - 1px);
-  width: var(--notch);
-  height: var(--notch);
-  border-radius: 50%;
-  background: var(--bg);
-  border: 1px solid var(--border);
+  right: 22px;
+  bottom: 30px;
 }
 
-.pass__perf::before {
-  left: calc(var(--notch) / -2 - 1px);
-}
-
-.pass__perf::after {
-  right: calc(var(--notch) / -2 - 1px);
-}
-
-.pass__qr-zone {
+.ticket__talon {
+  --tl: 15px;
+  --tr: 15px;
+  --bl: 8px;
+  --br: 8px;
   display: grid;
   justify-items: center;
-  gap: 18px;
+  gap: 16px;
   padding: 26px 24px 20px;
+  background:
+    radial-gradient(circle, var(--papel-2) 2.2px, transparent 2.7px) left 0 top 1px / 11px 6px repeat-x,
+    var(--papel);
+}
+
+.ticket__holder {
+  justify-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--regla);
+  font-size: 0.92rem;
+  color: var(--tinta-2);
+}
+
+.ticket__holder .mono {
+  color: var(--tinta);
+}
+
+.ticket__holder strong {
+  color: var(--tinta);
+}
+
+.ticket--inactive .ticket__body {
+  background: var(--tinta-2);
 }
 
 .qr-shield {
   position: relative;
   width: min(100%, 320px);
   aspect-ratio: 1;
-  padding: 10px;
-  border-radius: 20px;
   background: #fff;
   overflow: hidden;
   isolation: isolate;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 20px 50px -20px rgba(198, 241, 53, 0.35);
-  transition: transform 0.35s var(--ease-out);
 }
 
-.qr-shield canvas {
-  border-radius: 8px;
+.qr-shield.is-flipping canvas {
+  animation: qr-swap 0.35s ease-out;
 }
 
-.qr-shield.is-flipping {
-  animation: qr-flip 0.38s var(--ease-out);
-}
-
-@keyframes qr-flip {
-  0% {
-    transform: scale(0.97);
-    filter: brightness(1.25);
+@keyframes qr-swap {
+  from {
+    opacity: 0.35;
   }
 }
 
-/* RF-25: barrido lima continuo. Con `multiply` los módulos negros siguen negros y el fondo blanco
-   se tiñe, así el QR se sigue leyendo pero una captura queda visiblemente "congelada". */
+/* RF-25: barrido continuo en tintes de oro y telón. Con `multiply` los módulos oscuros siguen oscuros y
+   el fondo blanco solo se tiñe en claro: el QR se sigue leyendo, pero una captura queda "congelada". */
 .qr-sweep {
   position: absolute;
   inset: -20%;
   z-index: 2;
   pointer-events: none;
-  background: linear-gradient(100deg, transparent 38%, rgba(198, 241, 53, 0.75) 47%, rgba(198, 241, 53, 0.95) 50%, rgba(198, 241, 53, 0.75) 53%, transparent 62%);
+  background: linear-gradient(
+    100deg,
+    transparent 36%,
+    rgba(185, 138, 46, 0.4) 44%,
+    rgba(116, 32, 63, 0.3) 50%,
+    rgba(185, 138, 46, 0.4) 56%,
+    transparent 64%
+  );
   background-size: 260% 100%;
   mix-blend-mode: multiply;
   animation: sweep 2.8s linear infinite;
@@ -311,10 +464,9 @@
 }
 
 .qr-watermark span {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
   font-weight: 700;
-  color: rgba(10, 14, 20, 0.07);
+  font-size: 0.75rem;
+  color: rgba(116, 32, 63, 0.1);
   white-space: nowrap;
   transform: rotate(-30deg);
   animation: drift 9s ease-in-out infinite alternate;
@@ -332,43 +484,51 @@
 .qr-placeholder {
   width: 100%;
   height: 100%;
-  border-radius: 10px;
-  background: repeating-conic-gradient(#e7ebef 0 25%, #fff 0 50%) 0 0 / 22px 22px;
+  background: var(--papel-2);
 }
 
 .qr-shield--void .qr-placeholder {
-  filter: blur(2px);
-  opacity: 0.5;
+  background: repeating-linear-gradient(-45deg, var(--regla) 0 1.5px, var(--papel-2) 1.5px 7px);
 }
 
 .void-stamp {
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: 2rem;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  rotate: -10deg;
+  padding: 8px 18px 6px;
+  border: 3px solid var(--falso);
+  outline: 1.5px solid var(--falso);
+  outline-offset: 3px;
+  border-radius: 3px;
+  background: var(--papel);
+  font-family: var(--font-display);
   font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--amber);
-  text-shadow: 0 2px 0 #fff;
-  transform: rotate(-12deg);
-}
-
-.void-stamp::before {
-  content: '';
-  position: absolute;
-  width: 78%;
-  height: 34%;
-  border: 4px solid var(--amber);
-  border-radius: 14px;
-  top: 33%;
-  left: 11%;
+  font-size: 2.6rem;
+  line-height: 1;
+  color: var(--falso);
+  white-space: nowrap;
 }
 
 .qr-timer {
   width: min(100%, 320px);
   display: grid;
-  gap: 10px;
+  gap: 12px;
+}
+
+.qr-timer__bar {
+  height: 5px;
+  background: var(--regla);
+  overflow: hidden;
+}
+
+.qr-timer__bar span {
+  display: block;
+  height: 100%;
+  background: var(--telon);
+  transform-origin: left center;
+  will-change: transform;
 }
 
 .qr-timer__row {
@@ -378,68 +538,139 @@
 }
 
 .qr-timer__num {
-  min-width: 2.4ch;
-  font-size: 2.6rem;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--lime);
-  font-variant-numeric: tabular-nums;
-  transition: color 0.2s;
-}
-
-.qr-timer__num small {
-  font-size: 0.9rem;
-  margin-left: 2px;
-  color: var(--muted);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 3.25rem;
+  line-height: 0.85;
+  color: var(--telon);
 }
 
 .qr-timer__num.is-low {
-  color: var(--amber);
+  color: var(--oro-tinta);
+}
+
+.qr-timer__text {
+  display: grid;
+  gap: 2px;
+  font-weight: 700;
 }
 
 .qr-timer__meta {
-  display: grid;
-  gap: 2px;
-  font-size: 0.86rem;
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--tinta-2);
 }
 
 .qr-timer__meta .mono {
-  font-size: 0.7rem;
+  font-size: 0.8rem;
 }
 
-.qr-timer__bar {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  overflow: hidden;
+/* Columna lateral del boleto */
+.ticket-side {
+  display: grid;
+  gap: 24px;
+  padding-top: 8px;
 }
 
-.qr-timer__bar span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--lime);
-  transform-origin: left center;
-  will-change: transform;
+.ticket-side__title {
+  font-size: 2rem;
 }
 
-.pass__foot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  padding: 0 24px 22px;
+.ticket-side p {
+  max-width: 56ch;
 }
 
-.pass--inactive .pass__head,
-.pass--inactive .pass__seat {
-  opacity: 0.7;
+.ticket-side .fold {
+  background: transparent;
 }
 
-.ticket-hint {
-  margin: 18px 4px;
-  font-size: 0.86rem;
-  text-align: center;
+@media (max-width: 900px) {
+  .ticket-layout {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+  .ticket,
+  .ticket-side {
+    width: 100%;
+    max-width: 440px;
+  }
+}
+
+@media (max-width: 520px) {
+  /* En el teléfono el QR debe quedar a la vista sin desplazarse: cuerpo más compacto,
+     zona en la misma línea que fila y asiento, sello arriba a la derecha. */
+  .ticket-page {
+    padding-top: 16px;
+  }
+  .ticket-page .back-link {
+    margin-bottom: 12px;
+  }
+  .ticket__body {
+    padding: 14px 18px 18px;
+    gap: 2px;
+  }
+  .ticket__top {
+    min-height: 46px;
+    margin-bottom: 4px;
+    align-items: flex-start;
+  }
+  .ticket__event {
+    font-size: 2.5rem;
+  }
+  .ticket__when {
+    margin-top: 4px;
+    font-size: 1rem;
+  }
+  .ticket__venue {
+    font-size: 0.88rem;
+  }
+  .ticket__seat {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0 22px;
+    margin-top: 10px;
+    align-items: end;
+  }
+  .ticket__seat .ticket__zone {
+    grid-column: auto;
+    margin-bottom: 0;
+  }
+  .ticket__seat .ticket__zone dd {
+    font-size: 1.75rem;
+    padding-bottom: 4px;
+  }
+  .ticket__seat dd {
+    font-size: 4.5rem;
+  }
+  .ticket__stamp {
+    top: 12px;
+    right: 14px;
+    bottom: auto;
+  }
+  .ticket__stamp.stamp {
+    padding: 5px 9px 4px;
+  }
+  .ticket__stamp .stamp__main {
+    font-size: 1.2rem;
+  }
+  .ticket__talon {
+    padding: 20px 18px 16px;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .stub {
+    grid-template-columns: minmax(0, 1fr) 108px;
+  }
+  .stub__body {
+    padding: 16px 14px 16px 16px;
+  }
+  .stub__seat strong {
+    font-size: 2.6rem;
+  }
+  .stub__talon {
+    padding: 14px 8px 12px 14px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

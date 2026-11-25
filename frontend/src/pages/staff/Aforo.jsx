@@ -8,43 +8,22 @@ import { listEventos } from '../../api/catalog.js';
 import { asList, errorMessage } from '../../api/client.js';
 import { ellipsize } from '../../crypto/encoding.js';
 import { Icon } from '../../components/Icons.jsx';
-import { Button, StateBlock, TagLine } from '../../components/ui.jsx';
+import { Button, Estado, StateBlock } from '../../components/ui.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
-import { formatTime } from '../../lib/format.js';
+import { formatShortDate, formatTime } from '../../lib/format.js';
 
 const EVENT_KEY = 'boletos.aforo.evento';
 
-function Ring({ capacidad, vendidos, ingresados }) {
-  const R1 = 92;
-  const R2 = 70;
-  const c1 = 2 * Math.PI * R1;
-  const c2 = 2 * Math.PI * R2;
-  const pv = capacidad ? Math.min(1, vendidos / capacidad) : 0;
-  const pi = capacidad ? Math.min(1, ingresados / capacidad) : 0;
+/** Barra de capacidad: dentro (oro) sobre vendidos (claro) sobre el total. */
+function CapacityBar({ capacidad, vendidos, ingresados }) {
+  const pv = capacidad ? Math.min(100, (vendidos / capacidad) * 100) : 0;
+  const pi = capacidad ? Math.min(100, (ingresados / capacidad) * 100) : 0;
   return (
-    <svg viewBox="0 0 220 220" className="ring" role="img" aria-label={`Ingresados ${ingresados} de ${capacidad}; vendidos ${vendidos}`}>
-      <circle cx="110" cy="110" r={R1} className="ring__track" />
-      <circle cx="110" cy="110" r={R1} className="ring__sold" strokeDasharray={`${c1 * pv} ${c1}`} />
-      <circle cx="110" cy="110" r={R2} className="ring__track" />
-      <circle cx="110" cy="110" r={R2} className="ring__in" strokeDasharray={`${c2 * pi} ${c2}`} />
-    </svg>
-  );
-}
-
-function Sparkline({ samples }) {
-  if (samples.length < 2) return <div className="spark spark--empty mono faint">Recolectando datos…</div>;
-  const max = Math.max(1, ...samples.map((s) => s.v));
-  const min = Math.min(...samples.map((s) => s.v));
-  const span = max - min;
-  const W = 300;
-  const H = 56;
-  const y = (v) => (span === 0 ? H / 2 : H - 4 - ((v - min) / span) * (H - 8)); // serie plana: línea al centro
-  const pts = samples.map((s, i) => `${(i / (samples.length - 1)) * W},${y(s.v)}`).join(' ');
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="spark" preserveAspectRatio="none" aria-hidden="true">
-      <polyline points={`0,${H} ${pts} ${W},${H}`} className="spark__fill" />
-      <polyline points={pts} className="spark__line" />
-    </svg>
+    <div className="capacity" role="img" aria-label={`Dentro ${ingresados} de ${capacidad} lugares; vendidos ${vendidos}`}>
+      <span className="capacity__sold" style={{ width: `${pv}%` }} />
+      <span className="capacity__in" style={{ width: `${pi}%` }} />
+      <span className="capacity__tick" style={{ left: '50%' }} />
+    </div>
   );
 }
 
@@ -70,7 +49,7 @@ function ledgerRow(e) {
   };
 }
 
-const VTONE = { Válido: 'ok', Replay: 'replay', Falso: 'fake', 'Ya ingresó': 'dup' };
+const VTONE = { Válido: 'ok', Replay: 'warn', Falso: 'bad', 'Ya ingresó': 'bad' };
 
 export default function Aforo() {
   const eventos = useAsync(() => listEventos(), []);
@@ -84,7 +63,6 @@ export default function Aforo() {
   });
   const [aforo, setAforo] = useState(null);
   const [live, setLive] = useState('idle'); // idle | live | polling | error
-  const [samples, setSamples] = useState([]);
   const [aforoError, setAforoError] = useState(null);
   const lastRef = useRef(null);
 
@@ -104,14 +82,12 @@ export default function Aforo() {
     let poll;
     let closed = false;
     setAforo(null);
-    setSamples([]);
     setAforoError(null);
     const apply = (d) => {
       if (closed || !d) return;
       setAforo(d);
       setAforoError(null);
       lastRef.current = Date.now();
-      setSamples((s) => [...s, { t: Date.now(), v: Number(d.ingresados) || 0 }].slice(-60));
     };
     const startPolling = () => {
       if (poll) return;
@@ -177,23 +153,25 @@ export default function Aforo() {
   const pct = aforo?.porcentaje != null ? Number(aforo.porcentaje) : cap ? (ingresados / cap) * 100 : 0;
   const integ = integrity.data;
 
+  const liveText = live === 'live' ? 'En vivo, se actualiza cada 2 s' : live === 'polling' ? 'Se actualiza cada 3 s' : 'Conectando…';
+
   return (
-    <main className="page">
+    <main className="page aforo">
       <header className="page-head">
         <div>
-          <TagLine>Aforo</TagLine>
-          <h1 className="page-title">{aforo?.nombre || 'Aforo en vivo'}</h1>
+          <h1 className="page-title">Aforo</h1>
+          <p className={`live-line ${live === 'live' ? 'is-live' : ''}`}>
+            {aforo?.nombre ? `${aforo.nombre}. ` : ''}
+            {liveText}
+          </p>
         </div>
-        <div className="row">
-          <span className={`pill ${live === 'live' ? 'pill--lime' : live === 'polling' ? 'pill--amber' : ''}`}>
-            <span className={`dot ${live === 'live' ? 'dot--live' : ''}`} />
-            {live === 'live' ? 'En vivo' : live === 'polling' ? 'Actualizando cada 3 s' : 'Conectando'}
-          </span>
-          <select className="select select--sm" value={eventoId} onChange={(e) => setEventoId(e.target.value)} aria-label="Evento">
-            {!list.length && <option value="">{eventos.loading ? 'Cargando…' : 'Sin eventos'}</option>}
+        <div className="field aforo-select">
+          <label htmlFor="aforo-evento">Función</label>
+          <select id="aforo-evento" className="select" value={eventoId} onChange={(e) => setEventoId(e.target.value)}>
+            {!list.length && <option value="">{eventos.loading ? 'Cargando…' : 'No hay funciones'}</option>}
             {list.map((e) => (
               <option key={e.id} value={e.id}>
-                {e.nombre} · {e.fecha}
+                {e.nombre}, {formatShortDate(e.fecha)}
               </option>
             ))}
           </select>
@@ -201,108 +179,113 @@ export default function Aforo() {
       </header>
 
       {!eventoId && !eventos.loading ? (
-        <StateBlock kind={eventos.error ? 'error' : 'empty'} icon="gauge" title={eventos.error ? 'No pudimos cargar los eventos' : 'No hay eventos publicados'}>
-          {eventos.error ? errorMessage(eventos.error) : 'Publica un evento para ver su aforo.'}
+        <StateBlock kind={eventos.error ? 'error' : 'empty'} icon="gauge" title={eventos.error ? 'No pudimos cargar las funciones' : 'No hay funciones publicadas'}>
+          {eventos.error ? `${errorMessage(eventos.error)}. Recarga la página para intentarlo de nuevo.` : 'Publica una función desde Administración para ver su aforo.'}
         </StateBlock>
       ) : (
         <div className="aforo-grid">
-          <section className="card aforo-main" aria-live="polite">
+          <section className="count" aria-live="polite" aria-labelledby="count-title">
+            <h2 id="count-title" className="visually-hidden">
+              Personas dentro
+            </h2>
             {aforoError && !aforo ? (
               <StateBlock kind="error" title="Sin datos de aforo">
-                {errorMessage(aforoError)}
+                {errorMessage(aforoError)}. Revisa que el servicio de acceso (M6) esté en línea.
               </StateBlock>
             ) : (
               <>
-                <div className="aforo-ring">
-                  <Ring capacidad={cap} vendidos={vendidos} ingresados={ingresados} />
-                  <div className="aforo-ring__center">
-                    <strong className="mono">{aforo ? `${pct.toFixed(pct < 10 && pct > 0 ? 1 : 0)}%` : '—'}</strong>
-                    <span>de ocupación</span>
+                <p className="count__num num">{aforo ? ingresados : '—'}</p>
+                <p className="count__label">
+                  {ingresados === 1 ? 'persona dentro' : 'personas dentro'} de {aforo ? cap : '—'} lugares
+                  {aforo ? <span className="muted">, {pct.toFixed(pct < 10 && pct > 0 ? 1 : 0)} % de ocupación</span> : null}
+                </p>
+                <CapacityBar capacidad={cap} vendidos={vendidos} ingresados={ingresados} />
+                <dl className="figures">
+                  <div className="figures__in">
+                    <dt>Dentro</dt>
+                    <dd className="num">{aforo ? ingresados : '—'}</dd>
                   </div>
-                </div>
-                <div className="aforo-stats">
-                  <div className="stat stat--in">
-                    <span>Ingresados</span>
-                    <strong className="mono">{aforo ? ingresados : '—'}</strong>
+                  <div className="figures__sold">
+                    <dt>Vendidos</dt>
+                    <dd className="num">{aforo ? vendidos : '—'}</dd>
                   </div>
-                  <div className="stat stat--sold">
-                    <span>Vendidos</span>
-                    <strong className="mono">{aforo ? vendidos : '—'}</strong>
+                  <div>
+                    <dt>Por llegar</dt>
+                    <dd className="num">{aforo ? Math.max(0, vendidos - ingresados) : '—'}</dd>
                   </div>
-                  <div className="stat">
-                    <span>Capacidad</span>
-                    <strong className="mono">{aforo ? cap : '—'}</strong>
+                  <div>
+                    <dt>Capacidad</dt>
+                    <dd className="num">{aforo ? cap : '—'}</dd>
                   </div>
-                  <div className="stat">
-                    <span>Por llegar</span>
-                    <strong className="mono">{aforo ? Math.max(0, vendidos - ingresados) : '—'}</strong>
-                  </div>
-                </div>
-                <div className="aforo-spark">
-                  <span className="mono faint">Ingresos · últimos {samples.length} reportes</span>
-                  <Sparkline samples={samples} />
-                </div>
+                </dl>
               </>
             )}
           </section>
 
-          <section className="card ledger" aria-labelledby="ledger-title">
-            <div className="row row--between">
-              <h3 id="ledger-title">Bitácora de accesos</h3>
-              <Button size="sm" variant="ghost" onClick={() => { integrity.reload(); ledger.reload(); }} aria-label="Verificar de nuevo">
-                <Icon name="refresh" />
+          <section className="ledger" aria-labelledby="ledger-title">
+            <div className="ledger__head">
+              <h2 id="ledger-title" className="ledger__title">
+                Bitácora de accesos
+              </h2>
+              <Button
+                size="sm"
+                onClick={() => {
+                  integrity.reload();
+                  ledger.reload();
+                }}
+              >
+                Verificar de nuevo
               </Button>
             </div>
-            <div className={`integrity-box ${integ ? (integ.integra ? 'is-ok' : 'is-bad') : ''}`}>
-              <Icon name={integ ? (integ.integra ? 'chain' : 'shieldOff') : 'chain'} />
-              <div>
+            <p className={`chain ${integ ? (integ.integra ? 'chain--ok' : 'chain--bad') : ''}`}>
+              <Icon name={integ && !integ.integra ? 'shieldOff' : 'chain'} />
+              <span>
                 {integrity.error && !integ ? (
                   <>
-                    <strong>No se pudo verificar</strong>
-                    <span>{errorMessage(integrity.error)}</span>
+                    <strong>No se pudo verificar la cadena.</strong> {errorMessage(integrity.error)}.
                   </>
                 ) : !integ ? (
-                  <>
-                    <strong>Verificando cadena…</strong>
-                    <span>Recalculando cada hash y su HMAC</span>
-                  </>
+                  <>Verificando la cadena: se recalcula cada hash y su HMAC…</>
                 ) : integ.integra ? (
                   <>
-                    <strong>Cadena íntegra</strong>
-                    <span>
-                      {integ.entradas} entradas · SHA-256 encadenado + HMAC
-                    </span>
+                    <strong>Cadena íntegra.</strong> {integ.entradas} {integ.entradas === 1 ? 'entrada verificada' : 'entradas verificadas'}: cada una encadena el hash SHA-256 de la anterior y lleva su HMAC.
                   </>
                 ) : (
                   <>
-                    <strong>Bitácora alterada</strong>
-                    <span>Primer error en: {typeof integ.primer_error === 'object' ? JSON.stringify(integ.primer_error) : String(integ.primer_error ?? '—')}</span>
+                    <strong>La bitácora fue alterada.</strong> Primer error en {typeof integ.primer_error === 'object' ? JSON.stringify(integ.primer_error) : String(integ.primer_error ?? '—')}. Avisa a la administración.
                   </>
                 )}
-              </div>
-            </div>
+              </span>
+            </p>
             {ledger.error && !rows.length ? (
-              <p className="muted sel-empty">No pudimos leer la bitácora: {errorMessage(ledger.error)}</p>
+              <p className="muted">No pudimos leer la bitácora: {errorMessage(ledger.error)}.</p>
             ) : rows.length === 0 ? (
-              <p className="muted sel-empty">Sin lecturas registradas para este evento.</p>
+              <p className="muted">Todavía no hay lecturas registradas para esta función.</p>
             ) : (
-              <ol className="ledger-list">
-                {rows.map((r, i) => (
-                  <li key={r.id ?? i}>
-                    <span className={`vdot vdot--${VTONE[r.veredicto] || 'fake'}`} />
-                    <div className="ledger-list__main">
-                      <div className="row row--between" style={{ gap: 8 }}>
-                        <strong>{r.veredicto || '—'}</strong>
-                        <span className="mono faint">{r.ts ? formatTime(r.ts) : ''}</span>
-                      </div>
-                      <span className="hash">
-                        {r.hash ? `#${ellipsize(r.hash, 10, 6)}` : ''}
-                        {r.ticket ? ` · boleto ${ellipsize(r.ticket, 6, 4)}` : ''}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ol>
+              <div className="table-wrap">
+                <table className="table ledger__table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Hora</th>
+                      <th scope="col">Resultado</th>
+                      <th scope="col">Boleto</th>
+                      <th scope="col">Hash de la entrada</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r, i) => (
+                      <tr key={r.id ?? i}>
+                        <td className="num">{r.ts ? formatTime(r.ts) : '—'}</td>
+                        <td>
+                          <Estado tone={VTONE[r.veredicto] || 'bad'}>{r.veredicto || '—'}</Estado>
+                        </td>
+                        <td className="mono">{r.ticket ? ellipsize(r.ticket, 6, 4) : '—'}</td>
+                        <td className="mono">{r.hash ? ellipsize(r.hash, 10, 6) : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
         </div>

@@ -12,21 +12,21 @@ import { ellipsize } from '../crypto/encoding.js';
 import { decodeJwtPayload } from '../crypto/jws.js';
 import { Icon } from '../components/Icons.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { Button, Notice, StateBlock, TagLine } from '../components/ui.jsx';
+import { Button, Digits, Notice, StateBlock } from '../components/ui.jsx';
 import { useNow } from '../hooks/useNow.js';
 import { clearCheckout, loadCheckout, lockExpiryMs, saveCheckout } from '../lib/checkout.js';
-import { formatCountdown, formatDateLong, formatMoney } from '../lib/format.js';
+import { folio, formatCountdown, formatMoney, formatWhen, zoneLabel } from '../lib/format.js';
 
 const TEST_CARDS = [
-  { number: '4242424242424242', label: 'Aprobada', tone: 'lime' },
-  { number: '4000000000000002', label: 'Rechazada', tone: 'red' },
+  { number: '4242424242424242', label: 'Se aprueba', tone: 'ok' },
+  { number: '4000000000000002', label: 'Se rechaza', tone: 'bad' },
 ];
 
 const groupCard = (digits) => digits.replace(/(\d{4})(?=\d)/g, '$1 ');
 
-/* ---------- Panel "Cómo se protege tu orden" ---------- */
+/* ---------- "Cómo se protege tu orden": secuencia ECDH → HKDF → AES-GCM ---------- */
 
-function ProtectionPanel({ crypto, phase }) {
+function ProtectionSteps({ crypto, phase }) {
   const steps = [
     {
       key: 'ecdh',
@@ -41,8 +41,8 @@ function ProtectionPanel({ crypto, phase }) {
     {
       key: 'hkdf',
       algo: 'HKDF-SHA256',
-      title: 'Derivación',
-      text: 'El secreto se convierte en una llave AES de 256 bits única para esta orden.',
+      title: 'Derivación de la llave',
+      text: 'Ese secreto se convierte en una llave AES de 256 bits que solo sirve para esta orden.',
       rows: crypto.salt && [
         ['salt', ellipsize(crypto.salt, 12, 6)],
         ['info', 'boletos-pagos-v1'],
@@ -52,51 +52,55 @@ function ProtectionPanel({ crypto, phase }) {
       key: 'gcm',
       algo: 'AES-256-GCM',
       title: 'Cifrado autenticado',
-      text: 'Tu orden viaja cifrada; la AAD la ata a este handshake y a tu usuario.',
+      text: 'La orden viaja cifrada. Los datos asociados (AAD) la atan a este acuerdo y a tu usuario.',
       rows: crypto.iv && [
         ['IV', crypto.iv],
         ['AAD', ellipsize(crypto.aad, 10, 8)],
-        ['Cifrado', `${crypto.ciphertextBytes} B (incl. tag de 16)`],
+        ['Texto cifrado', `${crypto.ciphertextBytes} bytes, incluye la etiqueta de 16`],
       ],
     },
   ];
   const doneIdx = { review: -1, sealing: crypto.iv ? 2 : crypto.salt ? 1 : crypto.clientPub ? 0 : -1 }[phase] ?? 2;
+  // Se abre sola cuando empieza el cifrado, para ver los valores llegar.
+  const [open, setOpen] = useState(phase !== 'review');
+  useEffect(() => {
+    if (phase === 'sealing') setOpen(true);
+  }, [phase]);
   return (
-    <section className="protect card" aria-labelledby="protect-title">
-      <div className="stack stack--sm">
-        <TagLine>Protección</TagLine>
-        <h3 id="protect-title">Cómo se protege tu orden</h3>
-      </div>
-      <ol className="protect__steps">
-        {steps.map((s, i) => (
-          <li key={s.key} className={i <= doneIdx ? 'done' : ''}>
-            <span className="protect__node" aria-hidden="true">
-              {i <= doneIdx ? <Icon name="check" /> : i + 1}
-            </span>
-            <div className="protect__body">
-              <div className="row" style={{ gap: 8 }}>
-                <strong>{s.title}</strong>
-                <span className="algo">{s.algo}</span>
+    <details className="fold protect" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>Cómo se protege tu orden</summary>
+      <div className="fold__body">
+        <ol className="protect__steps">
+          {steps.map((s, i) => (
+            <li key={s.key} className={i <= doneIdx ? 'is-done' : ''}>
+              <span className="protect__num" aria-hidden="true">
+                {i + 1}
+              </span>
+              <div className="protect__body">
+                <p className="protect__title">
+                  <strong>{s.title}</strong> <span className="muted">con {s.algo}</span>
+                  {i <= doneIdx && <span className="estado estado--ok protect__done">Hecho</span>}
+                </p>
+                <p className="muted">{s.text}</p>
+                {s.rows && (
+                  <dl className="protect__kv">
+                    {s.rows.map(([k, v]) => (
+                      <div key={k}>
+                        <dt>{k}</dt>
+                        <dd className="mono">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
               </div>
-              <p>{s.text}</p>
-              {s.rows && (
-                <dl className="kv kv--tight">
-                  {s.rows.map(([k, v]) => (
-                    <div key={k} className="kv__pair">
-                      <dt>{k}</dt>
-                      <dd>{v}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-            </div>
-          </li>
-        ))}
-      </ol>
-      <p className="protect__foot">
-        El servidor vuelve a calcular el total con los precios oficiales y el pago se confirma con un webhook firmado (HMAC-SHA256). Nada que modifiques en el navegador cambia lo que pagas.
-      </p>
-    </section>
+            </li>
+          ))}
+        </ol>
+        <p className="protect__foot">
+          Después, el servidor vuelve a calcular el total con los precios oficiales y el pago se confirma con un aviso firmado (webhook con HMAC-SHA256). Nada que cambies en el navegador modifica lo que pagas.
+        </p>
+      </div>
+    </details>
   );
 }
 
@@ -115,17 +119,18 @@ function SandboxForm({ total, onPay, busy }) {
         if (valid) onPay(digits);
       }}
     >
-      <Notice kind="amber" icon="info">
-        <strong>Modo sandbox.</strong> No se cobra nada: el servidor simula a Stripe y dispara el mismo webhook firmado.
+      <Notice kind="warn" icon="info">
+        <strong>Modo de prueba (sandbox).</strong> No se cobra nada: el servidor imita a Stripe y envía el mismo aviso firmado que en un pago real.
       </Notice>
-      <div className="test-cards" role="group" aria-label="Tarjetas de prueba">
+      <fieldset className="test-cards">
+        <legend className="field__label">Tarjetas de prueba</legend>
         {TEST_CARDS.map((c) => (
-          <button type="button" key={c.number} className={`test-card ${digits === c.number ? 'is-active' : ''}`} onClick={() => setDigits(c.number)}>
+          <button type="button" key={c.number} className={`test-card ${digits === c.number ? 'is-active' : ''}`} aria-pressed={digits === c.number} onClick={() => setDigits(c.number)}>
             <span className="mono">{groupCard(c.number)}</span>
-            <span className={`pill pill--${c.tone}`}>{c.label}</span>
+            <span className={`estado estado--${c.tone}`}>{c.label}</span>
           </button>
         ))}
-      </div>
+      </fieldset>
       <div className="field">
         <label htmlFor="cc">Número de tarjeta</label>
         <input
@@ -149,7 +154,7 @@ function SandboxForm({ total, onPay, busy }) {
         </div>
       </div>
       <Button variant="primary" size="lg" block disabled={!valid} loading={busy}>
-        <Icon name="card" /> Pagar {formatMoney(total)}
+        Pagar {formatMoney(total)}
       </Button>
     </form>
   );
@@ -194,14 +199,14 @@ function StripeForm({ intent, total, onConfirmed }) {
           clientSecret: intent.client_secret,
           locale: 'es-419',
           appearance: {
-            theme: 'night',
+            theme: 'stripe',
             variables: {
-              colorPrimary: '#C6F135',
-              colorBackground: '#0A0E14',
-              colorText: '#F2F5F8',
-              colorTextSecondary: '#8B98A9',
-              colorDanger: '#FF5C5C',
-              borderRadius: '12px',
+              colorPrimary: '#74203F',
+              colorBackground: '#FFFFFF',
+              colorText: '#1F1418',
+              colorTextSecondary: '#6B5A60',
+              colorDanger: '#B3261E',
+              borderRadius: '4px',
               fontFamily: 'system-ui, sans-serif',
             },
           },
@@ -230,7 +235,7 @@ function StripeForm({ intent, total, onConfirmed }) {
       confirmParams: { return_url: `${window.location.origin}/wallet` },
     });
     setBusy(false);
-    if (err) setError(err.message || 'El pago no se pudo completar');
+    if (err) setError(err.message || 'El pago no se completó. Revisa los datos de tu tarjeta y vuelve a intentarlo.');
     else onConfirmed();
   };
 
@@ -239,14 +244,14 @@ function StripeForm({ intent, total, onConfirmed }) {
       <div ref={mountRef} className="stripe-mount" />
       {!ready && !error && (
         <div className="row muted">
-          <span className="spinner" /> Cargando formulario seguro de Stripe…
+          <span className="spinner" /> Cargando el formulario de Stripe…
         </div>
       )}
       {error && <Notice kind="error">{error}</Notice>}
       <Button variant="primary" size="lg" block disabled={!ready} loading={busy}>
-        <Icon name="card" /> Pagar {formatMoney(total)}
+        Pagar {formatMoney(total)}
       </Button>
-      <p className="sel-note">Los datos de tu tarjeta van directo a Stripe; nunca pasan por nuestros servidores.</p>
+      <p className="pay__note">Los datos de tu tarjeta van directo a Stripe; nunca pasan por nuestros servidores.</p>
     </form>
   );
 }
@@ -341,7 +346,7 @@ export default function Checkout() {
         }
         await new Promise((r) => setTimeout(r, 1500));
       }
-      setError('El pago tarda más de lo normal. Revisa tu wallet en unos minutos.');
+      setError('El pago está tardando más de lo normal. Revisa Mis boletos en unos minutos antes de volver a pagar.');
       setPhase('pay');
     },
     [],
@@ -378,7 +383,7 @@ export default function Checkout() {
 
   useEffect(() => {
     if (phase !== 'done') return undefined;
-    toast.ok('Pago confirmado. Tus boletos están en tu wallet.');
+    toast.ok('Pago confirmado. Tus boletos ya están en Mis boletos.');
     const t = setTimeout(() => navigate('/wallet'), 4000);
     return () => clearTimeout(t);
   }, [phase, navigate, toast]);
@@ -387,7 +392,7 @@ export default function Checkout() {
     return (
       <main className="page page--narrow">
         <StateBlock icon="seat" title="No tienes asientos apartados" action={<Link className="btn btn--primary" to="/">Ir a la cartelera</Link>}>
-          Elige un evento, selecciona tus asientos y apártalos para pagar.
+          Elige una función, toca tus asientos en el mapa y apártalos para poder pagar.
         </StateBlock>
       </main>
     );
@@ -395,135 +400,155 @@ export default function Checkout() {
 
   const seats = order?.asientos || lock?.asientos || [];
   const total = order?.total_centavos ?? lock?.total_centavos;
+  const n = (final?.boletos || []).length || seats.length;
+  const showTimer = secondsLeft != null && phase !== 'done' && phase !== 'failed';
 
   return (
     <main className="page checkout">
       <header className="page-head">
         <div>
-          <TagLine>Checkout</TagLine>
-          <h1 className="page-title">Pago seguro</h1>
+          <h1 className="page-title">Pagar tus boletos</h1>
         </div>
-        {secondsLeft != null && phase !== 'done' && phase !== 'failed' && (
-          <div className={`lock-timer ${secondsLeft < 60 ? 'is-low' : ''}`}>
-            <Icon name="lock" />
-            <span>Apartado por</span>
-            <strong className="mono">{formatCountdown(secondsLeft)}</strong>
-          </div>
+        {showTimer && (
+          <p className={`lock-timer ${secondsLeft < 60 ? 'is-low' : ''}`} aria-label={`Tus asientos siguen apartados ${formatCountdown(secondsLeft)}`}>
+            <span>Tus asientos siguen apartados</span>
+            <Digits value={formatCountdown(secondsLeft)} />
+          </p>
         )}
       </header>
 
       <div className="checkout__grid">
-        <div className="stack stack--lg">
-          {/* Resumen */}
-          <section className="card summary">
-            <div className="summary__head">
-              <div>
-                <h3>{evento?.nombre}</h3>
-                <p className="muted">
-                  {formatDateLong(evento?.fecha)} · {evento?.hora_inicio}
-                  {evento?.hora_fin ? `–${evento.hora_fin}` : ''}
+        <div className="checkout__left">
+          {/* Comprobante */}
+          <section className="receipt" aria-labelledby="receipt-title">
+            <div className="receipt__head">
+              <h2 id="receipt-title" className="receipt__title">
+                Comprobante
+              </h2>
+              {order?.orden_id && (
+                <p className="receipt__folio">
+                  Orden <span className="mono">{folio(order.orden_id)}</span>
                 </p>
-              </div>
-              <span className="pill">
-                {seats.length} {seats.length === 1 ? 'boleto' : 'boletos'}
-              </span>
+              )}
             </div>
-            <ul className="sel-list">
-              {seats.map((a) => (
-                <li key={a.id || `${a.fila}-${a.numero}`}>
-                  <span>
-                    <strong>
-                      Fila {a.fila} · {a.numero}
-                    </strong>{' '}
-                    <span className="muted">{a.zona}</span>
-                  </span>
-                  <span className="mono">{formatMoney(a.precio_centavos)}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="sel-total">
-              <span>{order ? 'Total calculado por el servidor' : 'Total del apartado'}</span>
-              <strong>{formatMoney(total)}</strong>
+            <div className="receipt__event">
+              <p className="receipt__name">{evento?.nombre}</p>
+              <p>{formatWhen(evento?.fecha, evento?.hora_inicio, evento?.hora_fin)}</p>
+              <p className="muted">Auditorio de ESCOM-IPN</p>
             </div>
+            <table className="receipt__items">
+              <caption className="visually-hidden">Asientos de tu orden</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Asiento</th>
+                  <th scope="col" className="num-cell">
+                    Precio
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {seats.map((a) => (
+                  <tr key={a.id || `${a.fila}-${a.numero}`}>
+                    <td>
+                      {zoneLabel(a.zona)}, fila {a.fila}, asiento {a.numero}
+                    </td>
+                    <td className="num-cell num">{formatMoney(a.precio_centavos)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">
+                    Total
+                    <span className="receipt__by">{order ? 'Calculado por el servidor' : 'Según tu apartado; el servidor lo confirma al crear la orden'}</span>
+                  </th>
+                  <td className="num-cell receipt__total">{formatMoney(total)}</td>
+                </tr>
+              </tfoot>
+            </table>
             {order && lock?.total_centavos != null && order.total_centavos !== lock.total_centavos && (
-              <Notice kind="amber">El servidor recalculó el total con las tarifas vigentes: {formatMoney(order.total_centavos)}.</Notice>
+              <Notice kind="warn">El servidor recalculó el total con las tarifas vigentes: {formatMoney(order.total_centavos)}.</Notice>
             )}
           </section>
 
-          {/* Paso actual */}
-          <section className="card step-card" aria-live="polite">
-            {phase === 'review' || phase === 'sealing' ? (
-              <div className="stack">
-                <div className="step-card__title">
-                  <span className="step-num">1</span>
-                  <div>
-                    <h3>Confirma tu orden</h3>
-                    <p className="muted">Ciframos la orden en tu navegador antes de enviarla.</p>
-                  </div>
-                </div>
-                {lockExpired ? (
-                  <Notice kind="error">
-                    Tu apartado expiró y los asientos se liberaron. <Link to={evento?.id ? `/eventos/${evento.id}` : '/'}>Vuelve a elegirlos</Link>.
-                  </Notice>
-                ) : (
-                  <Button variant="primary" size="lg" block loading={busy} onClick={sealAndCreate}>
-                    <Icon name="lock" /> Cifrar y crear orden
-                  </Button>
-                )}
-              </div>
-            ) : phase === 'pay' ? (
-              <div className="stack">
-                <div className="step-card__title">
-                  <span className="step-num">2</span>
-                  <div>
-                    <h3>Paga tu orden</h3>
-                    <p className="muted">
-                      Orden <code>{ellipsize(order?.orden_id, 8, 4)}</code> · {intent?.modo === 'stripe' ? 'Stripe' : 'Sandbox'}
-                    </p>
-                  </div>
-                </div>
-                {intent?.modo === 'stripe' ? (
-                  <StripeForm intent={intent} total={total} onConfirmed={() => pollOrder(order.orden_id)} />
-                ) : (
-                  <SandboxForm total={total} onPay={paySandbox} busy={busy} />
-                )}
-              </div>
-            ) : phase === 'confirming' ? (
-              <div className="confirming">
-                <span className="spinner spinner--lg" />
-                <h3>Confirmando tu pago…</h3>
-                <p className="muted">Esperamos el webhook firmado del procesador y la emisión de tus boletos firmados.</p>
-              </div>
-            ) : phase === 'done' ? (
-              <div className="result result--ok">
-                <span className="result__icon">
-                  <Icon name="check" />
-                </span>
-                <h3>Pago confirmado</h3>
-                <p className="muted">
-                  {(final?.boletos || []).length || seats.length} {((final?.boletos || []).length || seats.length) === 1 ? 'boleto firmado' : 'boletos firmados'} con ES256 ya están en tu wallet.
-                </p>
-                <Button variant="primary" size="lg" onClick={() => navigate('/wallet')}>
-                  <Icon name="wallet" /> Ver mis boletos
-                </Button>
-              </div>
-            ) : (
-              <div className="result result--fail">
-                <span className="result__icon">
-                  <Icon name="x" />
-                </span>
-                <h3>Pago rechazado</h3>
-                <p className="muted">El banco rechazó el cargo. Liberamos tus asientos para que puedas intentarlo de nuevo.</p>
-                <Link className="btn" to={evento?.id ? `/eventos/${evento.id}` : '/'}>
-                  Volver al mapa
-                </Link>
-              </div>
-            )}
-            {error && <Notice kind="error">{error}</Notice>}
-          </section>
+          <ProtectionSteps crypto={crypto} phase={phase} />
         </div>
 
-        <ProtectionPanel crypto={crypto} phase={phase} />
+        {/* Paso actual */}
+        <section className="pay" aria-live="polite" aria-labelledby="pay-title">
+          {phase === 'review' || phase === 'sealing' ? (
+            <div className="stack">
+              <div className="pay__head">
+                <p className="pay__step">Paso 1 de 2</p>
+                <h2 id="pay-title" className="pay__title">
+                  Confirma tu orden
+                </h2>
+                <p className="muted">Tu navegador cifra la orden antes de enviarla. El servidor responde con el total oficial.</p>
+              </div>
+              {lockExpired ? (
+                <Notice kind="error">
+                  Tu apartado expiró y los asientos se liberaron. <Link to={evento?.id ? `/eventos/${evento.id}` : '/'}>Vuelve a elegirlos en el mapa</Link>.
+                </Notice>
+              ) : (
+                <Button variant="primary" size="lg" block loading={busy} onClick={sealAndCreate}>
+                  Cifrar y crear orden
+                </Button>
+              )}
+            </div>
+          ) : phase === 'pay' ? (
+            <div className="stack">
+              <div className="pay__head">
+                <p className="pay__step">Paso 2 de 2</p>
+                <h2 id="pay-title" className="pay__title">
+                  Paga tu orden
+                </h2>
+                <p className="muted">{intent?.modo === 'stripe' ? 'Pago con tarjeta procesado por Stripe.' : 'Pago de prueba: usa una de las tarjetas de abajo.'}</p>
+              </div>
+              {intent?.modo === 'stripe' ? (
+                <StripeForm intent={intent} total={total} onConfirmed={() => pollOrder(order.orden_id)} />
+              ) : (
+                <SandboxForm total={total} onPay={paySandbox} busy={busy} />
+              )}
+            </div>
+          ) : phase === 'confirming' ? (
+            <div className="pay__result">
+              <span className="spinner spinner--lg" />
+              <h2 id="pay-title" className="pay__title">
+                Confirmando tu pago…
+              </h2>
+              <p className="muted">Esperamos el aviso firmado del procesador y la emisión de tus boletos. Tarda unos segundos; no cierres esta página.</p>
+            </div>
+          ) : phase === 'done' ? (
+            <div className="pay__result pay__result--ok">
+              <span className="pay__mark">
+                <Icon name="check" />
+              </span>
+              <h2 id="pay-title" className="pay__title">
+                Pago confirmado
+              </h2>
+              <p className="muted">
+                {n === 1 ? 'Tu boleto firmado ya está' : `Tus ${n} boletos firmados ya están`} en Mis boletos. Te llevamos ahí en unos segundos.
+              </p>
+              <Button variant="primary" size="lg" onClick={() => navigate('/wallet')}>
+                Ver mis boletos
+              </Button>
+            </div>
+          ) : (
+            <div className="pay__result pay__result--fail">
+              <span className="pay__mark">
+                <Icon name="x" />
+              </span>
+              <h2 id="pay-title" className="pay__title">
+                Pago rechazado
+              </h2>
+              <p className="muted">El banco rechazó el cargo y liberamos tus asientos. Elígelos de nuevo y prueba con otra tarjeta.</p>
+              <Link className="btn" to={evento?.id ? `/eventos/${evento.id}` : '/'}>
+                Volver al mapa
+              </Link>
+            </div>
+          )}
+          {error && <Notice kind="error">{error}</Notice>}
+        </section>
       </div>
     </main>
   );

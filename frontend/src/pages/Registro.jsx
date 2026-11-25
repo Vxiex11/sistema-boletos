@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { PASSWORD_RULES } from '../api/auth.js';
 import { errorMessage } from '../api/client.js';
-import { Button, Notice, TagLine } from '../components/ui.jsx';
+import { Button, Notice } from '../components/ui.jsx';
 import AuthAside from './AuthAside.jsx';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -43,11 +43,10 @@ export default function Registro() {
 
   return (
     <main className="page auth-page">
-      <section className="auth-card card">
+      <section className="auth-card">
         <div className="stack stack--sm">
-          <TagLine>Registro</TagLine>
-          <h2>Crea tu cuenta</h2>
-          <p className="muted">Tus boletos quedan ligados a esta cuenta y firmados a tu nombre.</p>
+          <h1>Crea tu cuenta</h1>
+          <p className="muted">Tus boletos quedan ligados a esta cuenta y se firman a tu nombre.</p>
         </div>
         <form className="form" onSubmit={onSubmit} noValidate>
           <div className="field">
@@ -72,14 +71,14 @@ export default function Registro() {
           <div className="field">
             <label htmlFor="confirm">Confirma la contraseña</label>
             <input id="confirm" className="input" type="password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} aria-invalid={form.confirm && !matchOk ? 'true' : undefined} />
-            {form.confirm && !matchOk && <span className="field__hint red">Las contraseñas no coinciden.</span>}
+            {form.confirm && !matchOk && <span className="field__hint bad-text">Las contraseñas no coinciden. Escríbela igual en los dos campos.</span>}
           </div>
           {error && <Notice kind="error">{error}</Notice>}
           <Button variant="primary" size="lg" block loading={loading} disabled={!valid}>
             Crear cuenta
           </Button>
         </form>
-        <p className="muted auth-switch">
+        <p className="auth-switch">
           ¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link>
         </p>
       </section>
