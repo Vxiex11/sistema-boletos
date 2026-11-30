@@ -1,2 +1,2 @@
 # Además de boletos_common (fastapi, sqlalchemy, psycopg, httpx, cryptography, PyJWT, pydantic[email])
-stripe>=10
+stripe>=17.1.0
