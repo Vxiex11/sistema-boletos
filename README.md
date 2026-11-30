@@ -42,12 +42,19 @@ scripts/azure-down.sh    # destruye todo
 ```
 Detalles en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## Subirlo a GitHub (repo privado)
+```bash
+gh auth login --web
+scripts/github-setup.sh      # revisa que no haya secretos, crea el repo privado, sube y activa la seguridad
+```
+
 ## Documentación
 - [docs/CONTRATOS.md](docs/CONTRATOS.md) — endpoints, formatos y flujos entre módulos
 - [docs/MODULO-2.md](docs/MODULO-2.md) — diseño del Módulo 2 (cartelera y asientos)
 - [docs/POLITICA-CRIPTOGRAFICA.md](docs/POLITICA-CRIPTOGRAFICA.md) — primitivas, parámetros y gestión de llaves
 - [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) — Azure y Docker
 - [docs/MATRIZ-RF.md](docs/MATRIZ-RF.md) — dónde se implementa y se prueba cada RF-01 a RF-56
+- [SECURITY.md](SECURITY.md) — manejo de secretos, gitleaks, Dependabot y cómo reportar un problema
 
 ## Entregables del Módulo 2 (`entregables/modulo-2/`)
 - `RNF-CU-Modulo-2.docx`: requerimientos no funcionales y casos de uso, sombreados en amarillo claro para pegarlos en el documento del proyecto
