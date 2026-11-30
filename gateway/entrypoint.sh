@@ -72,8 +72,10 @@ export REAL_IP_DIRECTIVES
 # --- Llave del gateway ----------------------------------------------------------------------------
 # Va literal dentro de la configuración de nginx: solo se aceptan caracteres seguros.
 GATEWAY_SHARED_KEY="${GATEWAY_SHARED_KEY:-}"
-printf '%s' "$GATEWAY_SHARED_KEY" | grep -Eq '^[A-Za-z0-9_-]*$' \
-  || die "GATEWAY_SHARED_KEY solo admite letras, dígitos, '-' y '_'"
+# Vacía es válida (local / Docker). Con grep no: sin ninguna línea de entrada, grep no "coincide".
+case "$GATEWAY_SHARED_KEY" in
+  *[!A-Za-z0-9_-]*) die "GATEWAY_SHARED_KEY solo admite letras, dígitos, '-' y '_'" ;;
+esac
 export GATEWAY_SHARED_KEY
 
 # --- Render -------------------------------------------------------------------------------------
